@@ -3,7 +3,8 @@
 ```mermaid
 flowchart TD
     W[Real Gabès weather] --> S[Sensor simulator]
-    S --> I[Import script]
+    S -->|files| I[Import script]
+    S -->|live readings| A
     F[Sample farmers, plots, varieties] --> I
     I --> M[(MongoDB)]
     K[Knowledge file] --> L[Graph loader]

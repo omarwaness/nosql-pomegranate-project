@@ -4,15 +4,22 @@ Temperature, humidity and rainfall replay real Gabes weather with random
 variation. Soil moisture and salinity are calculated from a simple water and
 salt balance, so they react to heat, rain and irrigation.
 
-Example: uv run python src/simulator/main.py --start 2024-07-01 --hours 48
+Examples:
+  uv run python src/simulator/main.py --start 2024-07-01 --hours 48
+  uv run python src/simulator/main.py --start 2025-04-15 --hours 28 --send
 """
 
 import argparse
 import csv
 import json
+import os
 import random
 import sys
+import time
 from pathlib import Path
+
+import requests
+from dotenv import load_dotenv
 
 WEATHER_FILE = Path(__file__).resolve().parents[2] / "data/raw/gabes_weather_2023_2025.csv"
 REGION = "Gabes"
@@ -112,13 +119,48 @@ def positive_int(text):
     return value
 
 
+def send(plots, hours, delay):
+    """Post readings to the API like real sensors, one simulated hour at a time."""
+    load_dotenv()
+    url = os.getenv("API_BASE_URL", "http://127.0.0.1:8000") + "/measurements"
+    stored = skipped = 0
+    with requests.Session() as session:
+        for number, row in enumerate(hours):
+            if number:
+                time.sleep(delay)
+            for plot in plots:
+                try:
+                    response = session.post(url, json=plot.read(row), timeout=10)
+                except requests.RequestException:
+                    sys.exit(f"The API is not reachable at {url}. Is it running?")
+                if response.status_code == 201:
+                    stored += 1
+                elif response.status_code == 409:  # already stored
+                    skipped += 1
+                else:
+                    sys.exit(f"The API refused a reading: {response.text}")
+            print(f"{row['timestamp']}: {stored} stored, {skipped} already there")
+
+
+def not_negative(text):
+    value = float(text)
+    if not 0 <= value < float("inf"):
+        raise argparse.ArgumentTypeError("must be 0 or more")
+    return value
+
+
 def main():
     parser = argparse.ArgumentParser(description="Simulate hourly plot sensor readings.")
     parser.add_argument("--plots", type=positive_int, default=3)
     parser.add_argument("--start", default="2024-01-01", help="date in 2023-2025, YYYY-MM-DD")
     parser.add_argument("--hours", type=positive_int, default=24)
     parser.add_argument("--seed", type=int, default=42, help="same seed, same data")
-    parser.add_argument("--out", type=Path, help="JSON Lines file (default: print)")
+    target = parser.add_mutually_exclusive_group()
+    target.add_argument("--out", type=Path, help="JSON Lines file (default: print)")
+    target.add_argument("--send", action="store_true", help="send the readings to the API")
+    parser.add_argument(
+        "--delay", type=not_negative, default=1, help="seconds between hours with --send"
+    )
     args = parser.parse_args()
 
     with WEATHER_FILE.open(encoding="utf-8", newline="") as file:
@@ -131,6 +173,10 @@ def main():
         parser.error(f"only {len(hours)} hours of weather data available from {args.start}")
 
     plots = [Plot(number, args.seed) for number in range(1, args.plots + 1)]
+    if args.send:
+        send(plots, hours, args.delay)
+        return
+
     output = args.out.open("w", encoding="utf-8") if args.out else sys.stdout
     try:
         for row in hours:

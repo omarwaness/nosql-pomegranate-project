@@ -13,9 +13,32 @@ uv run python src/simulator/main.py --start 2024-07-01 --hours 48 --out readings
 | `--hours` | 24 | Number of hours |
 | `--seed` | 42 | Same seed and options, same data |
 | `--out` | print | JSON Lines file to write |
+| `--send` | off | Send the readings to the API instead |
+| `--delay` | 1 | With `--send`, seconds to wait between simulated hours |
 
 The sample data only contains P001 to P003. Readings from other plots are rejected on
 import until those plots are added to `data/samples/plots.json`.
+
+## Live demo
+
+With the [API](api.md) and [dashboard](dashboard.md) running, turn on "Refresh every
+5 seconds" in the dashboard, then run:
+
+```
+uv run python src/simulator/main.py --start 2025-04-15 --hours 28 --send
+```
+
+Each second adds one simulated hour. After 26 readings, P001 shows a gray mold watch, which is
+still active when the simulator stops.
+This follows the full path: simulator, API, MongoDB, cache invalidation, graph rules, dashboard.
+
+Readings already stored are skipped, so to repeat the demo from the start, first remove them:
+
+```
+docker compose exec mongo mongosh pomegranate --eval 'db.iot_measurements.deleteMany({timestamp: {$gte: ISODate("2025-01-01")}})'
+```
+
+Then wait 5 minutes, or run the import script, so the cache forgets the deleted readings.
 
 ## Where the values come from
 

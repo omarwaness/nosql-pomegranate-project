@@ -52,6 +52,8 @@ You need [Docker](https://docs.docker.com/get-docker/) and [uv](https://docs.ast
    uv run streamlit run src/dashboard/app.py
    ```
 
+To see readings arrive live, follow the [live demo](docs/simulator.md#live-demo).
+
 The scripts in steps 3 and 4 are safe to run again.
 
 | Service | Address |
