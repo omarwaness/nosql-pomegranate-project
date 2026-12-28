@@ -66,7 +66,7 @@ SCHEMAS = {
         {"observer": TEXT, "notes": TEXT, "symptoms": TEXT_LIST},
     ),
     "diseases": schema(
-        {"_id": SLUG, "name": TEXT, "type": {"enum": ["disease", "pest"]}},
+        {"_id": SLUG, "name": TEXT, "type": {"enum": ["disease", "pest", "disorder"]}},
         {"description": TEXT, "sources": TEXT_LIST},
     ),
     "treatments": schema(

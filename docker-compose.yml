@@ -20,5 +20,28 @@ services:
       start_period: 30s
       start_interval: 2s
 
+  neo4j:
+    image: neo4j:5.26.35-community-ubi10
+    environment:
+      # Only used the first time, when the data volume is empty.
+      NEO4J_AUTH: neo4j/${NEO4J_PASSWORD:?Set NEO4J_PASSWORD in .env (see .env.example)}
+      NEO4J_server_memory_heap_initial__size: 512m
+      NEO4J_server_memory_heap_max__size: 512m
+      NEO4J_server_memory_pagecache_size: 128m
+    mem_limit: 1536m
+    ports:
+      - "127.0.0.1:7474:7474" # browser
+      - "127.0.0.1:7687:7687" # drivers
+    volumes:
+      - neo4j-data:/data
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:7474"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+      start_interval: 2s
+
 volumes:
   mongo-data:
+  neo4j-data:

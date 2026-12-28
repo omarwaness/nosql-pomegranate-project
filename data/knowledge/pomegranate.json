@@ -1,0 +1,117 @@
+{
+  "crop": { "id": "pomegranate", "name": "Pomegranate" },
+  "sources": {
+    "uc-alternaria": { "title": "UC IPM, Pomegranate: Alternaria Fruit Rot", "url": "https://ipm.ucanr.edu/agriculture/pomegranate/alternaria-fruit-rot-black-heart", "checked": true },
+    "uc-coniella": { "title": "UC IPM, Pomegranate: Coniella Stem Canker and Fruit Rot", "url": "https://ipm.ucanr.edu/agriculture/pomegranate/coniella-stem-canker-and-fruit-rot", "checked": true },
+    "uc-gray-mold": { "title": "UC IPM, Pomegranate: Gray Mold", "url": "https://ipm.ucanr.edu/agriculture/pomegranate/gray-mold-botrytis-fruit-rot", "checked": true },
+    "coniella-tunisia": { "title": "First report of Coniella granati on pomegranate in Tunisia (New Disease Reports 37, 17, 2018)", "url": "http://dx.doi.org/10.5197/j.2044-0588.2018.037.017", "checked": true },
+    "fruit-pests-varieties": { "title": "Carob moth and pomegranate butterfly on Tounsi, Gebsi and Gares (abstract)", "url": "https://sciforum.net/paper/view/10389", "checked": true },
+    "aphid-pruning": { "title": "Impact of winter pruning on Aphis punicae in Tunisia, 2015 (abstract)", "url": "http://dx.doi.org/10.1080/00379271.2015.1114425", "checked": true },
+    "carob-moth-ipm": { "title": "Carob moth integrated management in southern Tunisian oases (Biologia)", "url": "https://link.springer.com/article/10.2478/s11756-020-00628-2", "checked": false },
+    "carob-moth-factsheet": { "title": "Stellenbosch University, Carob moth fact sheet", "url": "https://www.sun.ac.za/english/faculty/agri/conservation-ecology/ipm/Documents/Carob%20moth_ENG.pdf", "checked": false },
+    "early-harvest": { "title": "Fruit borer infestation on five Tunisian pomegranate varieties", "url": "https://link.springer.com/article/10.1007/s42690-023-01113-4", "checked": false },
+    "umass-botrytis": { "title": "UMass, Botrytis blight of greenhouse crops", "url": "https://www.umass.edu/agriculture-food-environment/greenhouse-floriculture/fact-sheets/botrytis-blight-of-greenhouse-crops", "checked": false },
+    "postharvest-poster": { "title": "Stellenbosch University, Post-harvest diseases in pomegranate (poster)", "url": "https://files.su.ac.za/public/open-day/documents/2025-07/pomsa-poster-a0-xphi-final.pdf", "checked": false }
+  },
+  "conditions": [
+    { "id": "flowering-season", "name": "Flowering season", "metric": "month", "check": "month", "months": [4, 5, 6], "basis": "Project assumption" },
+    { "id": "ripening-season", "name": "Ripening season", "metric": "month", "check": "month", "months": [8, 9, 10, 11], "basis": "Project assumption" },
+    { "id": "spring", "name": "Spring", "metric": "month", "check": "month", "months": [3, 4, 5], "basis": "Project assumption, from a search summary about Iran" },
+    { "id": "mild-air", "name": "Mild air, 13 to 24 °C for 8 hours", "metric": "air_temperature_c", "check": "all_hours", "min": 13, "max": 24, "window_hours": 8, "basis": "Greenhouse crop guidance, not pomegranate" },
+    { "id": "very-humid-air", "name": "Very humid air, 85% or more for 8 hours", "metric": "air_humidity_pct", "check": "all_hours", "min": 85, "window_hours": 8, "basis": "Greenhouse crop guidance, not pomegranate" },
+    { "id": "warm-air", "name": "Warm air, 25 to 30 °C for 8 hours", "metric": "air_temperature_c", "check": "all_hours", "min": 25, "max": 30, "window_hours": 8, "basis": "Temperature range from UC IPM; 8 hours is a project assumption" },
+    { "id": "humid-air", "name": "Humid air, 70% or more for 8 hours", "metric": "air_humidity_pct", "check": "all_hours", "min": 70, "window_hours": 8, "basis": "Project assumption" },
+    { "id": "moth-active-temperature", "name": "Air warm enough for moth development, 12.5 to 38 °C", "metric": "air_temperature_c", "check": "all_hours", "min": 12.5, "max": 38, "window_hours": 1, "basis": "Published development thresholds" },
+    { "id": "recent-rain", "name": "At least 1 mm of rain in 24 hours", "metric": "rainfall_mm", "check": "sum", "min": 1, "window_hours": 24, "basis": "Rain is documented; the amount is a project assumption" },
+    { "id": "heavy-rain", "name": "At least 5 mm of rain in 24 hours", "metric": "rainfall_mm", "check": "sum", "min": 5, "window_hours": 24, "basis": "Project assumption" },
+    { "id": "recently-dry-soil", "name": "Soil below 14% moisture in the last 72 hours", "metric": "soil_moisture_pct", "check": "any_hour", "max": 14, "window_hours": 72, "basis": "Project assumption for sandy soil" }
+  ],
+  "symptoms": [
+    { "id": "larvae-in-fruit", "name": "Larvae feeding inside the fruit" },
+    { "id": "holes-in-fruit", "name": "Entry and exit holes in the fruit" },
+    { "id": "honeydew", "name": "Sticky honeydew on leaves and shoots" },
+    { "id": "stem-canker", "name": "Stem and crown cankers" },
+    { "id": "shoot-dieback", "name": "Shoot dieback" },
+    { "id": "leaf-browning", "name": "Browning leaf margins" },
+    { "id": "brown-rind-and-arils", "name": "Brown rind and juicy brown arils" },
+    { "id": "black-arils", "name": "Brown or black arils inside healthy-looking fruit" },
+    { "id": "pale-light-fruit", "name": "Paler, lighter fruit" },
+    { "id": "gray-spores-on-crown", "name": "Gray spores on the fruit crown" },
+    { "id": "split-rind", "name": "Split rind" }
+  ],
+  "treatments": [
+    { "id": "orchard-sanitation", "name": "Orchard sanitation", "type": "cultural", "description": "Remove old and fallen fruit, prunings and dead branches." },
+    { "id": "dust-control", "name": "Dust control", "type": "cultural", "description": "Limit dust, which can carry spores to flowers." },
+    { "id": "steady-irrigation", "name": "Steady irrigation", "type": "cultural", "description": "Avoid both water stress and overwatering." },
+    { "id": "winter-pruning", "name": "Winter pruning", "type": "cultural", "description": "Prune trees in winter to reduce aphid numbers." },
+    { "id": "early-harvest", "name": "Early harvest", "type": "cultural", "description": "Harvest at the start of ripening, before pests peak." },
+    { "id": "cold-storage", "name": "Cold storage", "type": "postharvest", "description": "Store fruit at 5 °C for up to two months, or 7 °C for longer." },
+    { "id": "mass-trapping", "name": "Mass trapping", "type": "biotechnical", "description": "Catch adult moths with traps." },
+    { "id": "trichogramma-release", "name": "Trichogramma release", "type": "biological", "description": "Release tiny wasps that parasitize moth eggs." }
+  ],
+  "diseases": [
+    {
+      "id": "carob-moth", "name": "Carob moth", "scientific_name": "Ectomyelois ceratoniae", "type": "pest", "alert": "seasonal",
+      "description": "Moth whose larvae feed inside ripening fruit.",
+      "source": "fruit-pests-varieties",
+      "sensitive_varieties": [["gabsi", "fruit-pests-varieties"], ["tounsi", "fruit-pests-varieties"]],
+      "conditions": [["ripening-season", "fruit-pests-varieties"], ["moth-active-temperature", "carob-moth-factsheet"]],
+      "symptoms": [["larvae-in-fruit", "carob-moth-ipm"]],
+      "treatments": [["orchard-sanitation", "carob-moth-ipm"], ["mass-trapping", "carob-moth-ipm"], ["trichogramma-release", "carob-moth-ipm"]]
+    },
+    {
+      "id": "pomegranate-butterfly", "name": "Pomegranate butterfly", "scientific_name": "Virachola livia", "type": "pest", "alert": "seasonal",
+      "description": "Butterfly that infests pomegranate fruit, increasingly as it ripens.",
+      "source": "fruit-pests-varieties",
+      "sensitive_varieties": [["gabsi", "fruit-pests-varieties"], ["tounsi", "fruit-pests-varieties"]],
+      "conditions": [["ripening-season", "fruit-pests-varieties"]],
+      "symptoms": [["holes-in-fruit", null]],
+      "treatments": [["early-harvest", "early-harvest"]]
+    },
+    {
+      "id": "pomegranate-aphid", "name": "Pomegranate aphid", "scientific_name": "Aphis punicae", "type": "pest", "alert": "seasonal",
+      "description": "Sap-sucking aphid, most common in spring.",
+      "source": "aphid-pruning",
+      "sensitive_varieties": [],
+      "conditions": [["spring", null]],
+      "symptoms": [["honeydew", null]],
+      "treatments": [["winter-pruning", "aphid-pruning"]]
+    },
+    {
+      "id": "coniella-rot", "name": "Coniella stem canker and fruit rot", "scientific_name": "Coniella granati", "type": "disease", "alert": "sensor",
+      "description": "Fungus that rots wounded fruit and causes cankers and dieback.",
+      "source": "coniella-tunisia",
+      "sensitive_varieties": [["gabsi", "coniella-tunisia"]],
+      "conditions": [["ripening-season", null], ["warm-air", "uc-coniella"], ["humid-air", "postharvest-poster"]],
+      "symptoms": [["stem-canker", "uc-coniella"], ["shoot-dieback", "coniella-tunisia"], ["leaf-browning", "coniella-tunisia"], ["brown-rind-and-arils", "uc-coniella"]],
+      "treatments": [["orchard-sanitation", "uc-coniella"]]
+    },
+    {
+      "id": "alternaria-heart-rot", "name": "Alternaria heart rot", "scientific_name": "Alternaria alternata", "type": "disease", "alert": "sensor",
+      "description": "Fungus that enters during flowering and rots the inside of the fruit.",
+      "source": "uc-alternaria",
+      "sensitive_varieties": [],
+      "conditions": [["flowering-season", "uc-alternaria"], ["recent-rain", "uc-alternaria"]],
+      "symptoms": [["black-arils", "uc-alternaria"], ["pale-light-fruit", "uc-alternaria"]],
+      "treatments": [["orchard-sanitation", "uc-alternaria"], ["dust-control", "uc-alternaria"], ["steady-irrigation", "uc-alternaria"]]
+    },
+    {
+      "id": "gray-mold", "name": "Gray mold", "scientific_name": "Botrytis cinerea", "type": "disease", "alert": "sensor",
+      "description": "Fungus that infects wet flowers and decays fruit after harvest.",
+      "source": "uc-gray-mold",
+      "sensitive_varieties": [],
+      "conditions": [["flowering-season", "uc-gray-mold"], ["mild-air", "umass-botrytis"], ["very-humid-air", "umass-botrytis"]],
+      "symptoms": [["gray-spores-on-crown", "uc-gray-mold"]],
+      "treatments": [["orchard-sanitation", "uc-gray-mold"], ["dust-control", "uc-gray-mold"], ["cold-storage", "uc-gray-mold"]]
+    },
+    {
+      "id": "fruit-cracking", "name": "Fruit cracking", "type": "disorder", "alert": "sensor",
+      "description": "Rind splits when dry soil is followed by a lot of water.",
+      "source": "uc-alternaria",
+      "sensitive_varieties": [],
+      "conditions": [["ripening-season", null], ["recently-dry-soil", "uc-alternaria"], ["heavy-rain", "uc-alternaria"]],
+      "symptoms": [["split-rind", "uc-alternaria"]],
+      "treatments": [["steady-irrigation", "uc-alternaria"]]
+    }
+  ]
+}
