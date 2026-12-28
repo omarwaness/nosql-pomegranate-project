@@ -3,4 +3,7 @@ name = "pomegranate-project"
 version = "0.1.0"
 description = "Integrated NoSQL system for pomegranate crop management, monitoring, and decision support"
 requires-python = ">=3.12"
-dependencies = []
+dependencies = [
+    "pymongo>=4.20.3",
+    "python-dotenv>=1.2.5",
+]

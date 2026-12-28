@@ -32,3 +32,6 @@ Thumbs.db
 
 # Note: uv.lock and .python-version are committed on purpose,
 # so everyone gets the same dependency and Python versions.
+
+# Generated simulator output
+*.jsonl

@@ -1,0 +1,24 @@
+name: pomegranate
+
+services:
+  mongo:
+    image: mongodb/mongodb-community-server:8.0.40-ubi9-slim
+    # Small cache, so several databases fit on one laptop.
+    command: ["mongod", "--wiredTigerCacheSizeGB", "0.25"]
+    mem_limit: 512m
+    ports:
+      # No login yet, so only this computer can connect.
+      # 27117 avoids a MongoDB installed directly on the machine (27017).
+      - "127.0.0.1:27117:27017"
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+      start_interval: 2s
+
+volumes:
+  mongo-data:
