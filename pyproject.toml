@@ -9,6 +9,8 @@ dependencies = [
     "pymongo>=4.20.3",
     "python-dotenv>=1.2.5",
     "redis>=8.2.1",
+    "requests>=2.34.2",
+    "streamlit>=1.69.0",
     "uvicorn>=0.58.0",
 ]
 

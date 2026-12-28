@@ -13,7 +13,7 @@ An integrated NoSQL system for pomegranate crop management, monitoring, and deci
 | Cache | Redis | Done |
 | REST API | FastAPI | Done |
 | Alerts and recommendations | FastAPI | Done |
-| Dashboard | Streamlit | Planned |
+| Dashboard | Streamlit | Done |
 
 ## Quick start
 
@@ -46,6 +46,12 @@ You need [Docker](https://docs.docker.com/get-docker/) and [uv](https://docs.ast
    uv run uvicorn api.main:app --app-dir src --reload
    ```
 
+6. In a second terminal, start the dashboard:
+
+   ```
+   uv run streamlit run src/dashboard/app.py
+   ```
+
 The scripts in steps 3 and 4 are safe to run again.
 
 | Service | Address |
@@ -63,7 +69,8 @@ The scripts in steps 3 and 4 are safe to run again.
 - [MongoDB](docs/mongodb.md): collections, validation, indexes, shard key, import
 - [Neo4j](docs/neo4j.md): graph model, alert conditions, queries
 - [Redis](docs/redis.md): cache keys, expiry times, invalidation
-- [API](docs/api.md): endpoints and how to run it
+- [API](docs/api.md): endpoints, alerts, tests
+- [Dashboard](docs/dashboard.md): what it shows and good example dates
 
 ## Project structure
 
@@ -76,6 +83,7 @@ graph/            Cypher constraints and example queries
 src/simulator/    sensor simulator
 src/ingestion/    setup, import, and graph loading
 src/api/          REST API
+src/dashboard/    Streamlit dashboard
 tests/            automated tests
 ```
 

@@ -10,13 +10,13 @@ flowchart TD
     M -->|plots, varieties| L
     L -->|links| N[(Neo4j)]
     L -->|descriptions| M
-    M -.-> A[FastAPI]
-    N -.-> A
-    A <-.-> R[(Redis)]
-    A -.-> D[Streamlit dashboard]
+    M <--> A[FastAPI]
+    N --> A
+    A <--> R[(Redis)]
+    A --> D[Streamlit dashboard]
 ```
 
-Solid arrows exist today. Dotted arrows are planned.
+The dashboard only talks to the API. The API is the only part that uses all three databases.
 
 ## What each database is for
 
@@ -24,7 +24,7 @@ Solid arrows exist today. Dotted arrows are planned.
 |---|---|---|
 | MongoDB | Farmers, plots, varieties, sensor readings, observations, descriptions of diseases and treatments | Flexible documents, and a growing volume of readings that can be sharded |
 | Neo4j | How varieties, diseases, conditions, symptoms, and treatments are linked | Questions that follow several links in a row |
-| Redis (planned) | Latest readings, status, alerts, recommendations | Fast answers to repeated requests |
+| Redis | Latest readings, status, alerts, recommendations | Fast answers to repeated requests |
 
 Diseases, treatments, plots, and varieties appear in both MongoDB and Neo4j, but not
 redundantly: MongoDB holds the descriptions, Neo4j holds the links plus the few fields
