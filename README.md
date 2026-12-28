@@ -10,7 +10,7 @@ An integrated NoSQL system for pomegranate crop management, monitoring, and deci
 | Document storage | MongoDB | Done on a single node; replication and sharding planned |
 | Import and validation | Python | Done |
 | Knowledge graph | Neo4j | Done |
-| Cache | Redis | Planned |
+| Cache | Redis | Container ready; caching planned with the API |
 | REST API, alerts, recommendations | FastAPI | Planned |
 | Dashboard | Streamlit | Planned |
 
@@ -45,8 +45,9 @@ All of these scripts are safe to run again.
 |---|---|
 | MongoDB | `mongodb://127.0.0.1:27117` |
 | Neo4j browser | http://127.0.0.1:7474 (user `neo4j`) |
+| Redis | `redis://127.0.0.1:6379/0` |
 
-`docker compose down` stops the databases and keeps the data. Adding `-v` erases it.
+`docker compose down` stops the databases and keeps the data, except the Redis cache. Adding `-v` erases it.
 
 ## Documentation
 
@@ -54,6 +55,7 @@ All of these scripts are safe to run again.
 - [Simulator](docs/simulator.md): where the sensor data comes from
 - [MongoDB](docs/mongodb.md): collections, validation, indexes, shard key, import
 - [Neo4j](docs/neo4j.md): graph model, alert conditions, queries
+- [Redis](docs/redis.md): cache keys, expiry times, invalidation
 
 ## Project structure
 

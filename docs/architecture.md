@@ -41,7 +41,9 @@ in the brief is `plot_id` here.
 |---|---|---|
 | `mongo` | `mongodb/mongodb-community-server:8.0.40-ubi9-slim` | 512 MB |
 | `neo4j` | `neo4j:5.26.35-community-ubi10` | 1.5 GB |
+| `redis` | `redis:8.2.13-alpine` | 128 MB (64 MB for cached data) |
 
-Both are smaller builds of the official images, so the whole system fits on one laptop.
-Ports are only open to the local computer. MongoDB has no login yet. It uses port 27117
-to avoid clashing with a MongoDB installed directly on the machine.
+All are smaller builds of the official images, so the whole system fits on one laptop.
+Ports are only open to the local computer. MongoDB and Redis have no login yet.
+Redis is only a cache, so it saves nothing to disk. MongoDB uses port 27117 to avoid
+clashing with a MongoDB installed directly on the machine.

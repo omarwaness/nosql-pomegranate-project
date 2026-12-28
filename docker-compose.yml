@@ -42,6 +42,25 @@ services:
       start_period: 60s
       start_interval: 2s
 
+  redis:
+    image: redis:8.2.13-alpine
+    # Cache only: nothing is saved to disk, and the least recently used
+    # entries are dropped when memory is full.
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "64mb", "--maxmemory-policy", "allkeys-lru"]
+    mem_limit: 128m
+    ports:
+      - "127.0.0.1:6379:6379"
+    # Keep the unused data folder in memory instead of creating a volume.
+    tmpfs:
+      - /data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+      start_interval: 1s
+
 volumes:
   mongo-data:
   neo4j-data:
