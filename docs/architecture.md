@@ -1,0 +1,47 @@
+# Architecture
+
+```mermaid
+flowchart TD
+    W[Real Gabès weather] --> S[Sensor simulator]
+    S --> I[Import script]
+    F[Sample farmers, plots, varieties] --> I
+    I --> M[(MongoDB)]
+    K[Knowledge file] --> L[Graph loader]
+    M -->|plots, varieties| L
+    L -->|links| N[(Neo4j)]
+    L -->|descriptions| M
+    M -.-> A[FastAPI]
+    N -.-> A
+    A <-.-> R[(Redis)]
+    A -.-> D[Streamlit dashboard]
+```
+
+Solid arrows exist today. Dotted arrows are planned.
+
+## What each database is for
+
+| Database | Holds | Why |
+|---|---|---|
+| MongoDB | Farmers, plots, varieties, sensor readings, observations, descriptions of diseases and treatments | Flexible documents, and a growing volume of readings that can be sharded |
+| Neo4j | How varieties, diseases, conditions, symptoms, and treatments are linked | Questions that follow several links in a row |
+| Redis (planned) | Latest readings, status, alerts, recommendations | Fast answers to repeated requests |
+
+Diseases, treatments, plots, and varieties appear in both MongoDB and Neo4j, but not
+redundantly: MongoDB holds the descriptions, Neo4j holds the links plus the few fields
+its queries need. Both use the same IDs.
+
+## Naming
+
+The project brief says "parcel". This project uses **plot** everywhere, so `parcel_id`
+in the brief is `plot_id` here.
+
+## Containers
+
+| Service | Image | Memory limit |
+|---|---|---|
+| `mongo` | `mongodb/mongodb-community-server:8.0.40-ubi9-slim` | 512 MB |
+| `neo4j` | `neo4j:5.26.35-community-ubi10` | 1.5 GB |
+
+Both are smaller builds of the official images, so the whole system fits on one laptop.
+Ports are only open to the local computer. MongoDB has no login yet. It uses port 27117
+to avoid clashing with a MongoDB installed directly on the machine.
