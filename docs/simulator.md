@@ -22,7 +22,7 @@ import until those plots are added to `data/samples/plots.json`.
 ## Live demo
 
 With the [API](api.md) and [dashboard](dashboard.md) running, turn on "Refresh every
-5 seconds" in the dashboard, or open the waterworks in the [3D view](world.md), then run:
+5 seconds" in the dashboard, or open System in the [3D view](world.md), then run:
 
 ```
 uv run python src/simulator/main.py --start 2025-04-15 --hours 28 --send

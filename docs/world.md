@@ -7,59 +7,65 @@ internet access.
 It adds no endpoints: everything it shows comes from the same ones the Streamlit
 [dashboard](dashboard.md) uses.
 
-## Orchard
+## Plots
 
-Each island is one plot, sized by its area. Click a plot for its readings, alerts, and
-suggested actions; click it again to go back.
+The plots stand side by side on a terrace, sized by their area. The front of the terrace is cut
+open to show the soil. Click a plot for its readings, alerts, and suggested actions; click it
+again to go back.
 
 | You see | It means |
 |---|---|
-| Blue band in the soil | Soil moisture, from the wilting point to the field capacity of that soil |
+| Blue band in the cut soil | Soil moisture, from the wilting point to the field capacity of that soil |
 | White patches | Soil salinity above 2.5 dS/m |
 | Mist | Air humidity above 82% |
-| Cloud and rain | Rainfall in the last reading |
-| Blue channels | Rain, or a jump in soil moisture without rain, shown as irrigation |
+| Clouds, rain, and a gray sky | Rainfall in the reading |
+| Blue drip lines | A jump in soil moisture without rain, shown as irrigation |
 | Light and sky | The hour of the reading, in Tunisian time |
 | Leaves, flowers, and fruit | The month of the reading |
-| Blinking lamp on the mast | A new reading arrived |
-| Amber frame and label | An active watch |
+| Flashing lamp on the sensor station | A new reading arrived |
+| Amber border and label | An active watch |
 
-## Waterworks
+## System
 
-The API is a noria, the water wheel of an oasis. Requests move through its pipes as water:
+A view for developers: the API server, the three databases, the two kinds of client (this page
+and the sensors), and the cables between them. Each request travels as a packet with a tag that
+says what it carries, such as `GET /plots/P001/latest`, `HIT`, or `200, 12 ms`.
 
-| Color | Meaning |
+| Packet | Meaning |
 |---|---|
-| Blue | This page asks for data |
-| Red | A new sensor reading arrives |
-| Cream | Health check |
-| Orange-red | A request to a database that is down |
+| Blue | A request from this page |
+| Purple | A new sensor reading |
+| Gray | Health check, every 5 seconds |
+| Red | A request that got no answer |
 
-The route follows the `X-Cache` header: a HIT stops at Redis, a MISS goes on to MongoDB, and a
-BYPASS skips Redis. A database that is down goes dark.
+A part that is down turns red, with its cable, and the panel says what to do. When the API itself
+is down, the state of the databases is unknown, so they turn light gray. The panel also lists
+status changes, the latest requests with their status code and time, and the median response time
+by cache result. Click a part for more, such as the cached keys in Redis.
 
-- **MongoDB** is the stack of documents.
-- **Redis** has one crystal per cached answer. It shrinks as the key gets closer to expiring.
-- **Neo4j** is the real knowledge graph: problems in pink, conditions in blue, symptoms in
-  yellow, treatments in green. Problems with an active watch glow amber.
+To try it, stop one database with `docker compose stop redis`, then bring it back with
+`docker compose up -d --wait`.
 
 ## Replay
 
 **Replay the past year** loads the last year of readings. Drag the strip, press **Play**, or use
 **Find next watch**, which asks the API for the status every 3 hours of the year. From January to
-the first watch in April this takes about half a minute; the orchard moves through the seasons
+the first watch in April this takes about half a minute; the plots move through the seasons
 meanwhile, and the search can be stopped. A watch shorter than 3 hours can be missed.
 
-For a live demo, open the waterworks and follow the [simulator instructions](simulator.md#live-demo).
+For a live demo, open **System** and follow the [simulator instructions](simulator.md#live-demo).
 
 ## What is simplified
 
 - The page asks for the latest reading of each plot every few seconds. When it changes, the
   arrival is shown, so it appears shortly after it happened. If several readings arrive in
   between, only one is shown.
-- Only requests made by this page are visible, not those of other clients.
-- The API does not list cache keys. The crystals are the keys this page has seen, and their time
-  left is an estimate when another client created them.
+- Packets move slower than the real requests, so they can be followed. The times in the tags are
+  the real ones. When many requests come at once, some are not drawn.
+- Only requests made by this page are visible, not those of other clients. New readings
+  are the exception: they are noticed as described above.
+- The API does not list cache keys. The panel shows the keys this page has seen, without a time
+  left when another client created them.
 - The routes are inferred from the `X-Cache` header. On a MISS for alerts the API may also use
   Neo4j, which is not drawn.
 - The leaf, flower, and fruit calendar is a project assumption, like the seasons of the
@@ -71,8 +77,8 @@ For a live demo, open the waterworks and follow the [simulator instructions](sim
 |---|---|
 | `index.html`, `style.css` | Page and panels |
 | `main.js` | Camera, light, panels, live updates, replay |
-| `orchard.js` | The plots |
-| `waterworks.js` | The system and its pipes |
+| `plots.js` | The plots and the land around them |
+| `network.js` | The system, its cables, and the packets |
 | `client.js` | Calls the API and reports each request |
 | `vendor/` | [Three.js](https://threejs.org) 0.188.0 (MIT), and the Reem Kufi and Atkinson Hyperlegible Next fonts, with their licenses |
 

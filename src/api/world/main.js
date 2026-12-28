@@ -1,8 +1,8 @@
 import * as THREE from "three";
 import { OrbitControls } from "./vendor/OrbitControls.js";
 import { Client } from "./client.js";
-import { PlotModel } from "./orchard.js";
-import { PLACES, Waterworks, route } from "./waterworks.js";
+import { FRONT, PlotModel, land } from "./plots.js";
+import { HEIGHTS, KINDS, NEW_READING, NO_ANSWER, Network, PLACES, route } from "./network.js";
 
 const $ = (id) => document.getElementById(id);
 const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -13,18 +13,19 @@ const READINGS = {
   soil_salinity_ds_m: ["Soil salinity", "dS/m"],
 };
 const SYSTEM = {
-  api: ["API", "Lifts every request to the right database, like the water wheel of an oasis."],
-  mongodb: ["MongoDB", "Stores the plots and every sensor reading."],
-  neo4j: ["Neo4j", "Links varieties, problems, conditions, symptoms and treatments."],
-  redis: ["Redis", "Keeps recent answers ready, so the databases are asked less often."],
+  api: ["API", "FastAPI. The only part that talks to the databases."],
+  mongodb: ["MongoDB", "Plots, sensor readings, and descriptions of problems and treatments."],
+  redis: ["Redis", "Cache of recent answers. The system works without it, only slower."],
+  neo4j: ["Neo4j", "Knowledge graph: varieties, problems, conditions, symptoms, treatments."],
 };
+const CLIENTS = { browser: "This page", sensors: "Sensors" };
 
 // ---------- State ----------
 const client = new Client();
 const plots = new Map(); // id -> { info, model, reading, alerts, advice }
 const state = {
-  level: "orchard", picked: null, replay: false, playing: false, time: 0, start: 0, end: 0,
-  health: {}, log: [], stats: {}, searching: false, loaded: false,
+  level: "plots", picked: null, replay: false, playing: false, time: 0, start: 0, end: 0,
+  health: {}, known: {}, log: [], stats: {}, events: [], graph: null, searching: false, loaded: false,
 };
 
 // ---------- Scene ----------
@@ -41,18 +42,16 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(36, 1, 0.5, 600);
 const controls = new OrbitControls(camera, renderer.domElement);
-Object.assign(controls, { enableDamping: !still, enablePan: false, minDistance: 12, maxDistance: 85, maxPolarAngle: 1.62 });
+Object.assign(controls, { enableDamping: !still, enablePan: false, minDistance: 12, maxDistance: 85 });
 
 const sky = new THREE.Mesh(new THREE.SphereGeometry(300, 32, 20), new THREE.ShaderMaterial({
   side: THREE.BackSide, depthWrite: false, toneMapped: false,
-  uniforms: { top: { value: new THREE.Color() }, horizon: { value: new THREE.Color() }, deep: { value: new THREE.Color("#12303f") }, depth: { value: 0 } },
+  uniforms: { top: { value: new THREE.Color() }, horizon: { value: new THREE.Color() } },
   vertexShader: "varying vec3 dir; void main(){ dir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
-  fragmentShader: `uniform vec3 top, horizon, deep; uniform float depth; varying vec3 dir;
+  fragmentShader: `uniform vec3 top, horizon; varying vec3 dir;
     void main(){
       vec3 above = mix(horizon, top, smoothstep(-0.05, 0.55, dir.y));
-      above = mix(above, deep, smoothstep(-0.02, -0.75, dir.y));
-      vec3 below = mix(deep * 0.55, deep * 1.7, smoothstep(-0.5, 0.6, dir.y));
-      gl_FragColor = vec4(mix(above, below, depth), 1.0);
+      gl_FragColor = vec4(above, 1.0);
       #include <colorspace_fragment>
     }`,
 }));
@@ -67,23 +66,25 @@ sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
 sun.shadow.bias = -0.0006;
 sun.shadow.normalBias = 0.05;
-Object.assign(sun.shadow.camera, { left: -34, right: 34, top: 26, bottom: -26, near: 1, far: 140 });
-const hemi = new THREE.HemisphereLight("#fff", "#7a4c40", 1);
+Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 24, bottom: -24, near: 1, far: 140 });
+const hemi = new THREE.HemisphereLight("#fff", "#8d7a5c", 1);
 scene.add(sun, hemi);
 const disc = new THREE.Mesh(new THREE.SphereGeometry(7, 24, 16), new THREE.MeshBasicMaterial({ toneMapped: false }));
 scene.add(disc);
 
-const works = new Waterworks();
-scene.add(works.group);
+scene.add(land());
+scene.fog = new THREE.Fog("#fff", 60, 230);
+const network = new Network();
 
 const LIGHT = [ // sun height, top of sky, horizon, light color, light strength, ambient
-  [-0.35, "#1d2c63", "#4a5a9c", "#a9beff", 1.7, 1.5],
+  [-0.35, "#1d2c63", "#4a5a9c", "#a9beff", 1.4, 1.1],
   [-0.05, "#3b4a8c", "#d98a86", "#ffb08a", 1.5, 1.5],
   [0.18, "#4f8fc6", "#ffd0a0", "#ffc890", 2.8, 1.6],
   [0.6, "#3f9bd1", "#d3ecee", "#fff1d8", 3.6, 1.8],
 ].map(([h, a, b, c, s, m]) => ({ h, top: new THREE.Color(a), horizon: new THREE.Color(b), light: new THREE.Color(c), s, m }));
 
-function setDaylight(time) {
+const OVERCAST = new THREE.Color("#8c97a3");
+function setDaylight(time, rain) {
   const hour = (time / HOUR + 1) % 24; // Tunisia is one hour ahead of UTC
   const angle = (hour - 6) / 12 * Math.PI, height = Math.sin(angle);
   let i = LIGHT.findIndex((l) => height < l.h);
@@ -91,8 +92,13 @@ function setDaylight(time) {
   const a = LIGHT[i - 1], b = LIGHT[i], t = THREE.MathUtils.clamp((height - a.h) / (b.h - a.h), 0, 1);
   sky.material.uniforms.top.value.lerpColors(a.top, b.top, t);
   sky.material.uniforms.horizon.value.lerpColors(a.horizon, b.horizon, t);
+  // Rain covers the sky and softens the light.
+  const gray = OVERCAST.clone().multiplyScalar(THREE.MathUtils.clamp(height + 0.55, 0.12, 1));
+  sky.material.uniforms.top.value.lerp(gray, rain * 0.75);
+  sky.material.uniforms.horizon.value.lerp(gray, rain * 0.6);
+  scene.fog.color.copy(sky.material.uniforms.horizon.value);
   sun.color.lerpColors(a.light, b.light, t);
-  sun.intensity = THREE.MathUtils.lerp(a.s, b.s, t);
+  sun.intensity = THREE.MathUtils.lerp(a.s, b.s, t) * (1 - rain * 0.6);
   hemi.intensity = THREE.MathUtils.lerp(a.m, b.m, t);
   // At night the same light becomes the moon, on the other side of the sky.
   const night = height < -0.05, side = night ? -1 : 1;
@@ -100,31 +106,41 @@ function setDaylight(time) {
   disc.position.set(Math.cos(angle) * -150 * side, 12 + Math.abs(height) * 75, -190);
   disc.material.color.set(night ? "#eef2ff" : "#fff0c4");
   disc.scale.setScalar(night ? 0.65 : 1);
-  stars.material.opacity = THREE.MathUtils.clamp(-height * 3, 0, 0.9);
+  stars.material.opacity = THREE.MathUtils.clamp(-height * 3, 0, 0.9) * (1 - rain);
+  disc.visible = rain < 0.3;
 }
 
 // ---------- Camera ----------
 let flight = null;
 const hasSidePanel = () => innerWidth > 1000;
 const freeAspect = () => (hasSidePanel() ? innerWidth - 372 : innerWidth) / innerHeight;
-const setReach = () => { controls.maxDistance = 70 * Math.max(1, plots.size / 3) * Math.max(1, 1.55 / freeAspect()); };
+const room = () => Math.max(1, 1.55 / freeAspect());
+function setReach() {
+  const plotsView = state.level === "plots", spread = plotsView ? Math.max(1, plots.size / 3) : 1;
+  controls.maxDistance = 75 * spread * room();
+  // Stay above the ground, and in front of the hills.
+  controls.maxPolarAngle = 1.46;
+  controls.minAzimuthAngle = plotsView ? -1.1 : -Infinity;
+  controls.maxAzimuthAngle = plotsView ? 1.1 : Infinity;
+  scene.fog.near = 60 * spread * room();
+  scene.fog.far = 230 * spread * room();
+  Object.assign(network.scene.fog, { near: 75 * room(), far: 170 * room() });
+}
 function view(level, picked) {
   // The panel covers part of the window, so fit the scene in what is left.
-  const wide = Math.max(1, 1.55 / freeAspect());
-  if (level === "orchard") {
+  const wide = room(), V = (x, y, z) => new THREE.Vector3(x, y, z);
+  if (level === "plots") {
     const plot = plots.get(picked);
     if (plot) {
-      const p = plot.model.group.position;
-      return [new THREE.Vector3(p.x * 1.15, 11, p.z + 25 * wide), new THREE.Vector3(p.x, 1.6, p.z)];
+      const { x } = plot.model.group.position;
+      return [V(x * 1.05, 7, FRONT + 18 * wide), V(x, 1.8, FRONT - 4)];
     }
     const spread = Math.max(1, plots.size / 3);
-    return [new THREE.Vector3(0, 19 * spread * Math.sqrt(wide), 47 * wide * spread), new THREE.Vector3(0, -1.5, 0)];
+    return [V(0, 11.5 * spread * Math.sqrt(wide), 43 * wide * spread), V(0, 3.6, 0)];
   }
-  if (picked && PLACES[picked]) {
-    const p = PLACES[picked];
-    return [new THREE.Vector3(p.x * 0.9, p.y + 5, p.z + 21 * wide), p.clone().setY(p.y + 1.5)];
-  }
-  return [new THREE.Vector3(0, -13, 44 * wide), new THREE.Vector3(0, -18.2, 0)];
+  const p = SYSTEM[picked] && PLACES[picked];
+  if (p) return [V(p.x - 4, 10, p.z + 17 * wide), V(p.x, 2.8, p.z)];
+  return [V(-5 * wide, 25 * wide, 31 * wide), V(0.2, 1.2, 0.2)];
 }
 function fly(seconds = 1.7) {
   const [position, target] = view(state.level, state.picked);
@@ -162,15 +178,31 @@ function labelText(id, title, text, kind = "") {
   label.element.classList.toggle("watching", kind === "watch");
   label.element.classList.toggle("down", kind === "down");
 }
-const projected = new THREE.Vector3();
+const projected = new THREE.Vector3(), tagElements = [];
+function moveTo(element, point, up) {
+  projected.copy(point).project(camera);
+  const x = (projected.x + 1) / 2 * innerWidth, y = (1 - projected.y) / 2 * innerHeight;
+  element.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, ${up})`;
+  return projected.z;
+}
 function placeLabels() {
+  const tags = state.level === "system" ? network.tags : [];
+  while (tagElements.length < tags.length) {
+    const element = document.createElement("span");
+    $("labels").append(element);
+    tagElements.push(element);
+  }
+  tagElements.forEach((element, i) => {
+    const tag = tags[i];
+    element.className = tag ? `tag${tag.failed ? " failed" : ""}${tag.minor ? " minor" : ""}` : "tag away";
+    if (!tag) return;
+    if (element.textContent !== tag.text) element.textContent = tag.text;
+    moveTo(element, tag.at, tag.below ? "26px" : "calc(-100% - 14px)");
+  });
   for (const { level, point, element } of labels) {
-    projected.copy(point).project(camera);
-    const away = level !== state.level || projected.z > 1;
+    const away = level !== state.level || moveTo(element, point, "-50%") > 1;
     element.classList.toggle("away", away);
     element.tabIndex = away ? -1 : 0;
-    const x = (projected.x + 1) / 2 * innerWidth, y = (1 - projected.y) / 2 * innerHeight;
-    element.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -50%)`;
   }
 }
 
@@ -224,8 +256,10 @@ function systemHeadline() {
   return "Everything is running.";
 }
 
+const clock = (time) => new Date(time).toLocaleTimeString("en-GB");
 function systemPanel() {
-  const parts = [h("h2", {}, "Waterworks"), h("p", {}, systemHeadline())];
+  const failing = Object.values(state.health).includes("down");
+  const parts = [h("h2", {}, "System"), h("p", { className: failing ? "alarm" : "" }, systemHeadline())];
   parts.push(h("ul", {}, ...Object.entries(SYSTEM).map(([id, [name, role]]) => {
     const now = state.health[id];
     return h("li", {}, h("b", { className: `state ${now ?? ""}` }, `${name}: ${now ?? "unknown"}`),
@@ -233,24 +267,33 @@ function systemPanel() {
   })));
 
   if (state.picked === "redis") {
-    const keys = works.cachedKeys();
-    parts.push(h("h3", {}, "Cached answers this page has seen"),
-      h("p", { className: "small" }, keys.length ? keys.join(", ") : "None right now."),
-      h("p", { className: "small" }, "Each crystal is one key. It shrinks as the key gets closer to expiring."));
+    const keys = network.cachedKeys();
+    parts.push(h("h3", {}, "Cached keys this page has seen"), keys.length
+      ? h("table", {}, ...keys.map(([key, left]) => h("tr", {}, h("td", {}, key), h("td", {}, left === null ? "time unknown" : `${left} s left`))))
+      : h("p", { className: "small" }, "None right now."));
   }
-  if (state.picked === "neo4j") {
-    parts.push(h("p", { className: "small" }, "The model shows the real graph: problems in pink, conditions in blue, symptoms in yellow, treatments in green. Active watches glow amber."));
+  if (state.picked === "neo4j" && state.graph) {
+    parts.push(h("h3", {}, "Used by these plots"), h("table", {}, ...Object.entries(state.graph).map(([name, count]) =>
+      h("tr", {}, h("td", {}, name), h("td", {}, String(count))))));
+  }
+  if (state.events.length) {
+    parts.push(h("h3", {}, "Status changes"), h("table", {}, ...state.events.map((e) =>
+      h("tr", {}, h("td", {}, e.text), h("td", {}, clock(e.time))))));
   }
 
+  parts.push(h("h3", {}, "Latest requests"), h("table", {}, ...state.log.map((r) =>
+    h("tr", { className: r.failed ? "failed" : "" }, h("td", {}, r.text), h("td", {}, r.result), h("td", {}, r.ms)))));
   const rows = ["HIT", "MISS", "BYPASS", "Not cached"].filter((k) => state.stats[k]).map((k) =>
     h("tr", {}, h("td", {}, k), h("td", {}, String(state.stats[k].count)), h("td", {}, `${middleOf(state.stats[k].ms).toFixed(0)} ms`)));
   if (rows.length) {
-    parts.push(h("h3", {}, "Answers to this page"), h("table", {},
+    parts.push(h("h3", {}, "Response time by cache result"), h("table", {},
       h("tr", {}, h("th", {}, "Cache"), h("th", {}, "Count"), h("th", { title: "Half of the answers were faster than this" }, "Median")), ...rows));
   }
-  parts.push(h("h3", {}, "Flowing now"), h("table", {}, ...state.log.map((r) =>
-    h("tr", {}, h("td", {}, r.text), h("td", {}, r.result), h("td", {}, r.ms)))),
-  h("p", { className: "small" }, "Blue: this page asks for data. Red: a new sensor reading arrives. Cream: health check."));
+  parts.push(h("ul", { className: "key" }, ...[["read", "Page request"], ["write", "New reading"], ["health", "Health check"], ["error", "Failed"]].map(([kind, name]) => {
+    const swatch = h("i");
+    swatch.style.background = KINDS[kind];
+    return h("li", {}, swatch, name);
+  })));
   return parts;
 }
 
@@ -262,7 +305,7 @@ function drawPanel() {
   panelTimer ??= setTimeout(() => {
     panelTimer = null;
     const panel = $("panel"), scroll = panel.scrollTop;
-    if (state.level === "waterworks") panel.replaceChildren(...systemPanel());
+    if (state.level === "system") panel.replaceChildren(...systemPanel());
     else {
       const plot = plots.get(state.picked);
       panel.replaceChildren(...(plot ? plotPanel(plot) : overviewPanel()));
@@ -272,10 +315,10 @@ function drawPanel() {
 }
 function overviewPanel() {
   if (state.health.api === "down") return [h("h2", {}, "No connection"), h("p", {}, systemHeadline())];
-  if (!state.loaded) return [h("h2", {}, "The orchard"), h("p", {}, state.health.mongodb === "down" ? systemHeadline() : "Loading the plots…")];
+  if (!state.loaded) return [h("h2", {}, "Plots"), h("p", {}, state.health.mongodb === "down" ? systemHeadline() : "Loading the plots…")];
   if (!plots.size) return [h("h2", {}, "No plots yet"), h("p", {}, "Run import_data.py, and they appear here.")];
-  return [h("h2", {}, "The orchard"),
-    h("p", {}, "Each island is a plot. Its weather, light, soil and trees follow the sensor readings."),
+  return [h("h2", {}, "Plots"),
+    h("p", {}, "Weather, light, soil and trees follow the sensor readings of each plot. Click a plot for details."),
     h("ul", {}, ...[...plots.values()].map((p) => {
       const button = h("button", {}, `${p.info.id}: ${statusWord[p.alerts?.status] ?? (p.reading === null ? "No data" : state.searching ? "Searching" : "Loading")}`);
       button.addEventListener("click", () => pick(p.info.id));
@@ -283,11 +326,11 @@ function overviewPanel() {
     })),
     h("h3", {}, "How to read a plot"),
     h("ul", {},
-      h("li", {}, "Blue band in the soil: moisture"),
+      h("li", {}, "Blue band in the cut soil: moisture"),
       h("li", {}, "White patches: salt"),
       h("li", {}, "Mist: humidity above 82%"),
-      h("li", {}, "Blue channels: rain or irrigation"),
-      h("li", {}, "Amber frame: a watch is active"))];
+      h("li", {}, "Blue drip lines: irrigation"),
+      h("li", {}, "Amber border: a watch is active"))];
 }
 
 function drawPlotLabel(plot) {
@@ -306,7 +349,12 @@ function setLevel(level) {
   state.level = level;
   state.picked = null;
   for (const button of document.querySelectorAll("nav button")) button.setAttribute("aria-pressed", button.dataset.level === level);
-  fly(2.4);
+  // The two views are separate places, so jump there and settle in.
+  const [position, target] = view(level, null);
+  setReach();
+  controls.target.copy(target);
+  camera.position.copy(position).sub(target).multiplyScalar(still ? 1 : 1.2).add(target);
+  fly(1.2);
   drawPanel();
 }
 
@@ -317,10 +365,10 @@ function cacheKey(path) {
   if (group === "varieties") return [`knowledge:${id}`, 86400];
   return KEYS[what] ? [KEYS[what](id), 300] : null;
 }
-function addLog(text, result, ms) {
-  state.log.unshift({ text, result, ms });
+function addLog(text, result, ms, failed = false) {
+  state.log.unshift({ text, result, ms, failed });
   state.log.length = Math.min(state.log.length, 9);
-  if (state.level === "waterworks") drawPanel();
+  if (state.level === "system") drawPanel();
 }
 client.addEventListener("request", ({ detail: r }) => {
   const reached = r.status !== 0;
@@ -329,23 +377,31 @@ client.addEventListener("request", ({ detail: r }) => {
   if (r.silent) return;
 
   const kind = r.path === "/health" ? "health" : "read";
-  works.send(reached ? route(r) : [[["you", "api"]]], kind);
-  const result = !reached ? "no answer" : !r.ok ? `error ${r.status}` : r.cache ?? "";
-  addLog(r.path, result, reached ? `${r.ms.toFixed(0)} ms` : "");
+  network.send(reached ? route(r) : NO_ANSWER(r.path), kind);
+  const result = !reached ? "no answer" : `${r.status}${r.cache ? ` ${r.cache}` : ""}`;
+  addLog(`GET ${r.path}`, result, reached ? `${r.ms.toFixed(0)} ms` : "", !reached || r.status >= 500);
   if (!r.ok || r.path === "/health") return;
   const key = cacheKey(r.path);
-  if (key && r.cache === "MISS") works.remember(key[0], key[1]);
-  if (key && r.cache === "HIT") works.remember(key[0], null);
+  if (key && r.cache === "MISS") network.remember(key[0], key[1]);
+  if (key && r.cache === "HIT") network.remember(key[0], null);
   const stat = state.stats[r.cache ?? "Not cached"] ??= { count: 0, ms: [] };
   stat.count++;
   stat.ms = [...stat.ms.slice(-99), r.ms];
 });
 
 function setHealth(health) {
-  const before = JSON.stringify(state.health);
+  const before = state.health;
+  if (JSON.stringify(health) === JSON.stringify(before)) return;
   state.health = health;
-  if (JSON.stringify(health) === before) return;
-  works.setState(health);
+  for (const [id, [name]] of Object.entries(SYSTEM)) {
+    const now = health[id];
+    if (now && now !== state.known[id]) {
+      if (state.known[id] || now === "down") state.events.unshift({ text: `${name} ${now === "down" ? "went down" : "is up again"}`, time: Date.now() });
+      state.known[id] = now;
+    }
+  }
+  state.events.length = Math.min(state.events.length, 5);
+  network.setState(health);
   for (const [id, [name]] of Object.entries(SYSTEM)) {
     labelText(id, name, health[id] ?? "unknown", health[id] === "down" ? "down" : "");
   }
@@ -358,20 +414,15 @@ function show(plot, reading, previous) {
   plot.model.apply(reading, previous);
   drawPlotLabel(plot);
 }
-function highlightGraph() {
-  works.highlight(new Set([...plots.values()].flatMap((p) => p.alerts?.watches.map((w) => w.problem_id) ?? [])));
-}
 function showAlerts(plot, alerts) {
   plot.alerts = alerts;
   plot.model.setWatch(alerts.status === "watch");
-  highlightGraph();
   drawPlotLabel(plot);
   drawPanel();
 }
 function clearAlerts(plot) {
   plot.alerts = plot.advice = null;
   plot.model.setWatch(false);
-  highlightGraph();
   drawPlotLabel(plot);
 }
 async function loadAdvice(plot, options) {
@@ -403,10 +454,10 @@ async function refreshPlot(plot) {
   if (plot.empty || (before && data.timestamp > before.timestamp)) {
     plot.empty = false;
     // Someone sent a new reading: show it arriving, and the old cache entries going.
-    works.send([[[id, "api"]], [["api", "mongodb"], ["api", "redis"]]], "write");
-    works.forget((key) => key.split(":").includes(id));
+    network.send(NEW_READING, "write");
+    network.forget((key) => key.split(":").includes(id));
     plot.model.received();
-    addLog(`New reading from ${id}`, "stored", "");
+    addLog(`POST /measurements, ${id}`, "stored", "");
     $("notice").textContent = `New readings are arriving. Latest from ${id}: ${when(data.timestamp)}`;
   }
   show(plot, data, before);
@@ -434,7 +485,7 @@ async function liveLoop() {
 async function healthLoop() {
   for (;;) {
     if (!document.hidden) await client.get("/health");
-    await pause(state.health.api === "up" ? 8000 : 3000);
+    await pause(state.health.api === "up" ? 5000 : 3000);
   }
 }
 
@@ -443,13 +494,16 @@ async function loadPlots() {
   if (!ok) return;
   state.loaded = true;
   if (!data.length) return drawPanel();
+  // Side by side, with the same gap between them, centered.
+  const models = data.map((info, i) => new PlotModel(info, i)), GAP = 3;
+  let x = -(models.reduce((sum, m) => sum + m.size, 0) + GAP * (models.length - 1)) / 2;
   data.forEach((info, i) => {
-    const middle = (data.length - 1) / 2;
-    const model = new PlotModel(info, i, new THREE.Vector3((i - middle) * 16, 0, Math.abs(i - middle) * 3.5 - 2));
+    const model = models[i];
+    model.group.position.x = x + model.size / 2;
+    x += model.size + GAP;
     scene.add(model.group);
     plots.set(info.id, { info, model });
-    works.addPlot(info.id, model.mastFoot());
-    addLabel("orchard", info.id, model.group.position.clone().add(new THREE.Vector3(0, 8, 0)));
+    addLabel("plots", info.id, model.group.position.clone().setY(4.6));
     labelText(info.id, info.id, "loading");
   });
   const spread = Math.max(1, data.length / 3);
@@ -466,8 +520,11 @@ async function loadKnowledge() {
   for (const variety of varieties) answers.push(await client.get(`/varieties/${variety}/knowledge`));
   const known = answers.filter((a) => a.ok).map((a) => a.data);
   if (known.length === varieties.length) {
-    works.drawGraph(known);
-    highlightGraph();
+    const count = (pick) => new Set(known.flatMap((k) => k.problems.flatMap(pick))).size;
+    state.graph = {
+      Varieties: known.length, Problems: count((p) => [p.id]), Conditions: count((p) => p.conditions.map((c) => c.name)),
+      Symptoms: count((p) => p.symptoms), Treatments: count((p) => p.treatments.map((t) => t.name)),
+    };
   } else setTimeout(loadKnowledge, 10000);
 }
 
@@ -572,7 +629,7 @@ async function findNextWatch() {
       inside = watch;
     }
     if (found || !state.replay) break;
-    // Move the orchard along, so the search looks like the year passing by.
+    // Move the plots along, so the search looks like the year passing by.
     ids.forEach((id, i) => { if (answers.at(-1)[i].data.status === "ok") clearAlerts(plots.get(id)); });
     goTo(times.at(-1), false, false);
     $("notice").textContent = "Searching for the next watch…";
@@ -581,11 +638,10 @@ async function findNextWatch() {
   state.searching = false;
   $("next").textContent = "Find next watch";
   if (!state.replay) return;
-  if (found === "error") $("notice").textContent = "The API stopped answering, so the search ended. Look at the waterworks.";
+  if (found === "error") $("notice").textContent = "The API stopped answering, so the search ended. Look at the System view.";
   else if (found) {
     goTo(found);
     $("notice").textContent = `Found a watch on ${when(found)}, checking every 3 hours.`;
-    works.send(route({ path: "/plots/x/status", cache: "BYPASS" }), "read");
   } else {
     askAlerts();
     $("notice").textContent = stopped ? "Search stopped." : "No later watch in this year of readings.";
@@ -607,13 +663,13 @@ function drawStrip() {
   }
   const span = state.end - state.start || 1, w = Math.max(1, width * 86400000 / span + 0.5);
   const y = (t) => height - 5 - (t / 50) * (height - 10);
-  const cold = new THREE.Color("#7fb2d9"), hot = new THREE.Color("#ff6b4a"), c = new THREE.Color();
+  const cold = new THREE.Color("#5f93c4"), hot = new THREE.Color("#d9582f"), c = new THREE.Color();
   for (const [day, d] of days) {
     const x = (day * 86400000 - state.start) / span * width;
     ctx.fillStyle = c.lerpColors(cold, hot, THREE.MathUtils.clamp((d.high - 12) / 26, 0, 1)).getStyle();
     ctx.fillRect(x, y(d.high), w, Math.max(2, y(d.low) - y(d.high)));
     if (d.rain >= 1) {
-      ctx.fillStyle = "#56d3dc";
+      ctx.fillStyle = "#2467d6";
       ctx.fillRect(x, 0, Math.max(1.5, w), Math.min(12, 3 + d.rain));
     }
   }
@@ -632,11 +688,11 @@ function under(event) {
   // The view is shifted to make room for the panel; the camera's own matrix includes that.
   pointer.set(event.clientX / innerWidth * 2 - 1, 1 - event.clientY / innerHeight * 2);
   ray.setFromCamera(pointer, camera);
-  const groups = state.level === "orchard" ? [...plots.values()].map((p) => p.model.group) : Object.values(works.nodes).map((n) => n.group);
+  const groups = state.level === "plots" ? [...plots.values()].map((p) => p.model.group) : Object.values(network.nodes).map((n) => n.group);
   let object = ray.intersectObjects(groups, true).find((hit) => !hit.object.isSprite && !hit.object.isLineSegments)?.object;
   while (object && !object.userData.pick) object = object.parent;
   const id = object?.userData.pick.id;
-  return id === "you" ? null : id;
+  return id in CLIENTS ? null : id;
 }
 let pressed = null, hoverAt = 0;
 renderer.domElement.addEventListener("pointerdown", (e) => { pressed = [e.clientX, e.clientY]; });
@@ -654,7 +710,7 @@ renderer.domElement.addEventListener("pointermove", (e) => {
 // ---------- Loop ----------
 const timer = new THREE.Timer();
 timer.connect(document);
-let lastHour = 0;
+let lastHour = 0, rain = 0;
 renderer.setAnimationLoop((now) => {
   timer.update(now);
   const dt = Math.min(timer.getDelta(), 0.1), time = timer.getElapsed();
@@ -666,7 +722,9 @@ renderer.setAnimationLoop((now) => {
     if (state.time >= state.end) setPlaying(false);
   }
   const live = Math.max(0, ...[...plots.values()].map((p) => Date.parse(p.live?.timestamp ?? 0)));
-  setDaylight(state.replay && state.time ? state.time : live || 9 * HOUR);
+  const levels = [...plots.values()].map((p) => p.model.rainLevel > 0 ? 0.5 + p.model.rainLevel / 2 : 0);
+  rain += ((levels.reduce((a, b) => a + b, 0) / (levels.length || 1)) - rain) * (1 - Math.exp(-dt * 2));
+  setDaylight(state.replay && state.time ? state.time : live || 9 * HOUR, rain);
 
   if (flight) {
     flight.t = flight.seconds ? Math.min(1, flight.t + dt / flight.seconds) : 1;
@@ -677,30 +735,23 @@ renderer.setAnimationLoop((now) => {
   }
   controls.update();
   sky.position.copy(camera.position);
-  const depth = THREE.MathUtils.smoothstep(-controls.target.y, 2, 16);
-  sky.material.uniforms.depth.value = depth;
-  stars.visible = disc.visible = depth < 0.4;
-  hemi.intensity *= 1 - depth * 0.45;
-  // Dark title on a bright sky, light title at night and below ground.
-  document.body.classList.toggle("bright", depth < 0.4 && sky.material.uniforms.horizon.value.g > 0.45);
-  for (const { model } of plots.values()) model.update(dt, time, still);
-  works.update(dt, time, still);
+  const plotsView = state.level === "plots";
+  // Dark title on a bright background, light title at night.
+  document.body.classList.toggle("bright", !plotsView || sky.material.uniforms.horizon.value.g > 0.3);
+  if (plotsView) for (const { model } of plots.values()) model.update(dt, time, still);
+  network.update(dt, time, still);
   placeLabels();
-  renderer.render(scene, camera);
+  renderer.render(plotsView ? scene : network.scene, camera);
 });
 
-for (const id of Object.keys(SYSTEM)) {
-  const lift = { api: 4.2, mongodb: 4.2, neo4j: 6.4, redis: 3 }[id];
-  addLabel("waterworks", id, PLACES[id].clone().add(new THREE.Vector3(0, lift, 0)));
-  labelText(id, SYSTEM[id][0], "checking");
+for (const id of [...Object.keys(SYSTEM), ...Object.keys(CLIENTS)]) {
+  addLabel("system", id, PLACES[id].clone().setY(HEIGHTS[id]));
+  labelText(id, SYSTEM[id]?.[0] ?? CLIENTS[id], SYSTEM[id] ? "checking" : "");
+  labels.at(-1).element.disabled = id in CLIENTS;
 }
-addLabel("waterworks", "you", PLACES.you.clone().add(new THREE.Vector3(0, 1.6, 0)));
-labelText("you", "This page", "");
-labels.at(-1).element.disabled = true;
-works.setState({});
 resize();
-camera.position.set(0, 46, 95);
-controls.target.set(0, 4, 0);
+camera.position.set(0, 26, 72);
+controls.target.set(0, 1, 0);
 drawPanel();
 healthLoop();
 liveLoop();

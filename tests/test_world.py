@@ -21,7 +21,7 @@ def test_every_file_of_the_3d_view_is_served(api):
         if not path.startswith("vendor/"):
             links = re.findall(r'from "\./([^"]+)"|url\(([^)]+)\)', file.text)
             waiting += [a or b for a, b in links]
-    assert {"client.js", "orchard.js", "waterworks.js", "vendor/OrbitControls.js"} <= seen
+    assert {"client.js", "plots.js", "network.js", "vendor/OrbitControls.js"} <= seen
 
 
 @pytest.mark.parametrize("path", ["/health", "/plots", "/docs"])

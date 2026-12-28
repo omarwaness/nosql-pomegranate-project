@@ -76,7 +76,7 @@ The scripts in steps 3 and 4 are safe to run again.
 - [Redis](docs/redis.md): cache keys, expiry times, invalidation
 - [API](docs/api.md): endpoints, alerts, tests
 - [Dashboard](docs/dashboard.md): what it shows and good example dates
-- [3D view](docs/world.md): how to read the plots, the pipes, and the replay
+- [3D view](docs/world.md): how to read the plots, the system view, and the replay
 
 ## Project structure
 

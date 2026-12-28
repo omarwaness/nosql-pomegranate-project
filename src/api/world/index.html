@@ -3,23 +3,23 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Pomegranate oasis</title>
+  <title>Pomegranate Smart Agriculture</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="style.css">
   <script type="importmap">{ "imports": { "three": "./vendor/three.min.js" } }</script>
 </head>
 <body>
-  <canvas id="scene" aria-label="3D model of the plots and of the system below them"></canvas>
+  <canvas id="scene" aria-label="3D model of the plots or of the system that serves them"></canvas>
   <div id="labels"></div>
 
   <header>
-    <h1>Pomegranate oasis</h1>
+    <h1>Pomegranate Smart Agriculture</h1>
     <p id="clock" aria-live="off">Loading readings…</p>
   </header>
 
   <nav aria-label="Level">
-    <button data-level="orchard" aria-pressed="true">Orchard</button>
-    <button data-level="waterworks" aria-pressed="false">Waterworks</button>
+    <button data-level="plots" aria-pressed="true">Plots</button>
+    <button data-level="system" aria-pressed="false">System</button>
   </nav>
 
   <aside id="panel" aria-label="Details"></aside>
