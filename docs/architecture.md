@@ -15,9 +15,10 @@ flowchart TD
     N --> A
     A <--> R[(Redis)]
     A --> D[Streamlit dashboard]
+    A --> V[3D view in the browser]
 ```
 
-The dashboard only talks to the API. The API is the only part that uses all three databases.
+The dashboard and the [3D view](world.md) only talk to the API. The API is the only part that uses all three databases.
 
 ## What each database is for
 

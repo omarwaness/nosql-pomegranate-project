@@ -6,7 +6,8 @@ FastAPI connects the three databases. Start it with:
 uv run uvicorn api.main:app --app-dir src --reload
 ```
 
-Then open http://127.0.0.1:8000/docs to see and try every endpoint.
+Then open http://127.0.0.1:8000/docs to see and try every endpoint, or
+http://127.0.0.1:8000/world for the [3D view](world.md).
 
 ## Endpoints
 

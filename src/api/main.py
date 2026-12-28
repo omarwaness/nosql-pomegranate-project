@@ -1,13 +1,16 @@
 """Pomegranate API.
 
 Run: uv run uvicorn api.main:app --app-dir src --reload
-Then open http://127.0.0.1:8000/docs
+Then open http://127.0.0.1:8000/world for the 3D view, or /docs for the endpoints.
 """
 
+import mimetypes
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 from neo4j.exceptions import DriverError
 from pymongo.errors import ConnectionFailure
 
@@ -34,6 +37,10 @@ app = FastAPI(
 app.include_router(health.router)
 app.include_router(plots.router)
 app.include_router(advice.router)
+
+# Some Windows computers list .js as plain text, and browsers then refuse to run it.
+mimetypes.add_type("text/javascript", ".js")
+app.mount("/world", StaticFiles(directory=Path(__file__).parent / "world", html=True), name="world")
 
 
 @app.exception_handler(ConnectionFailure)

@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pomegranate oasis</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+  <script type="importmap">{ "imports": { "three": "./vendor/three.min.js" } }</script>
+</head>
+<body>
+  <canvas id="scene" aria-label="3D model of the plots and of the system below them"></canvas>
+  <div id="labels"></div>
+
+  <header>
+    <h1>Pomegranate oasis</h1>
+    <p id="clock" aria-live="off">Loading readings…</p>
+  </header>
+
+  <nav aria-label="Level">
+    <button data-level="orchard" aria-pressed="true">Orchard</button>
+    <button data-level="waterworks" aria-pressed="false">Waterworks</button>
+  </nav>
+
+  <aside id="panel" aria-label="Details"></aside>
+
+  <footer>
+    <button id="mode" aria-pressed="false">Replay the past year</button>
+    <div id="replay" hidden>
+      <button id="play">Play</button>
+      <div id="track">
+        <canvas id="strip" aria-hidden="true"></canvas>
+        <input id="scrub" type="range" min="0" max="1" step="1" value="0" aria-label="Date and time">
+      </div>
+      <button id="next">Find next watch</button>
+    </div>
+    <p id="notice" role="status"></p>
+  </footer>
+  <script type="module" src="main.js"></script>
+</body>
+</html>

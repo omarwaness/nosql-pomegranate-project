@@ -14,6 +14,7 @@ An integrated NoSQL system for pomegranate crop management, monitoring, and deci
 | REST API | FastAPI | Done |
 | Alerts and recommendations | FastAPI | Done |
 | Dashboard | Streamlit | Done |
+| 3D view of the plots and the system | Three.js, served by FastAPI | Done |
 
 ## Quick start
 
@@ -52,6 +53,8 @@ You need [Docker](https://docs.docker.com/get-docker/) and [uv](https://docs.ast
    uv run streamlit run src/dashboard/app.py
    ```
 
+   For the 3D view, open http://127.0.0.1:8000/world. It is served by the API and needs no second terminal.
+
 To see readings arrive live, follow the [live demo](docs/simulator.md#live-demo).
 
 The scripts in steps 3 and 4 are safe to run again.
@@ -73,6 +76,7 @@ The scripts in steps 3 and 4 are safe to run again.
 - [Redis](docs/redis.md): cache keys, expiry times, invalidation
 - [API](docs/api.md): endpoints, alerts, tests
 - [Dashboard](docs/dashboard.md): what it shows and good example dates
+- [3D view](docs/world.md): how to read the plots, the pipes, and the replay
 
 ## Project structure
 
@@ -85,6 +89,7 @@ graph/            Cypher constraints and example queries
 src/simulator/    sensor simulator
 src/ingestion/    setup, import, and graph loading
 src/api/          REST API
+src/api/world/    3D view
 src/dashboard/    Streamlit dashboard
 tests/            automated tests
 ```
