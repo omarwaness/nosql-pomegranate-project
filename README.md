@@ -11,7 +11,8 @@ An integrated NoSQL system for pomegranate crop management, monitoring, and deci
 | Import and validation | Python | Done |
 | Knowledge graph | Neo4j | Done |
 | Cache | Redis | Container ready; caching planned with the API |
-| REST API, alerts, recommendations | FastAPI | Planned |
+| REST API | FastAPI | Started: health check |
+| Alerts and recommendations | FastAPI | Planned |
 | Dashboard | Streamlit | Planned |
 
 ## Quick start
@@ -39,7 +40,13 @@ You need [Docker](https://docs.docker.com/get-docker/) and [uv](https://docs.ast
    uv run python src/ingestion/load_graph.py
    ```
 
-All of these scripts are safe to run again.
+5. Start the API, then open http://127.0.0.1:8000/docs:
+
+   ```
+   uv run uvicorn api.main:app --app-dir src --reload
+   ```
+
+The scripts in steps 3 and 4 are safe to run again.
 
 | Service | Address |
 |---|---|
@@ -56,6 +63,7 @@ All of these scripts are safe to run again.
 - [MongoDB](docs/mongodb.md): collections, validation, indexes, shard key, import
 - [Neo4j](docs/neo4j.md): graph model, alert conditions, queries
 - [Redis](docs/redis.md): cache keys, expiry times, invalidation
+- [API](docs/api.md): endpoints and how to run it
 
 ## Project structure
 
@@ -67,6 +75,7 @@ docs/             documentation
 graph/            Cypher constraints and example queries
 src/simulator/    sensor simulator
 src/ingestion/    setup, import, and graph loading
+src/api/          REST API
 ```
 
 ## Disclaimer
