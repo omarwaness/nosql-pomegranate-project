@@ -15,7 +15,7 @@ from datetime import UTC, datetime
 from itertools import batched
 from pathlib import Path
 
-from connection import open_database
+from connection import clear_cache, open_database
 from pymongo import ReplaceOne
 from pymongo.errors import BulkWriteError
 from setup_mongo import SCHEMAS
@@ -178,6 +178,7 @@ def main():
             sys.exit("Collections are missing. Run setup_mongo.py first.")
         import_samples(db)
         results = [import_readings(db, path) for path in args.readings]
+    clear_cache()
     if not all(results):
         sys.exit(1)
 

@@ -10,8 +10,8 @@ An integrated NoSQL system for pomegranate crop management, monitoring, and deci
 | Document storage | MongoDB | Done on a single node; replication and sharding planned |
 | Import and validation | Python | Done |
 | Knowledge graph | Neo4j | Done |
-| Cache | Redis | Container ready; caching planned with the API |
-| REST API | FastAPI | Started: health check |
+| Cache | Redis | Done |
+| REST API | FastAPI | Done for plots and readings |
 | Alerts and recommendations | FastAPI | Planned |
 | Dashboard | Streamlit | Planned |
 
@@ -76,6 +76,7 @@ graph/            Cypher constraints and example queries
 src/simulator/    sensor simulator
 src/ingestion/    setup, import, and graph loading
 src/api/          REST API
+tests/            automated tests
 ```
 
 ## Disclaimer

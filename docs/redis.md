@@ -1,7 +1,5 @@
 # Redis cache
 
-> The container is running. The caching code will be written with the API.
-
 Redis keeps copies of data that is requested often. MongoDB and Neo4j hold the real data,
 so the cache can be emptied at any time without losing anything.
 
@@ -27,14 +25,15 @@ Knowledge rarely changes and is shared by every plot of the same variety, so it 
 2. **HIT:** return the entry.
 3. **MISS:** query the database, store the result with its expiry time, and return it.
 
-The API will report HIT or MISS with each answer.
+The API reports this in the `X-Cache` response header: `HIT`, `MISS`, or `BYPASS` when
+Redis is unavailable. The code is in [`cache.py`](../src/api/cache.py).
 
 ## Invalidation
 
 | Event | Keys deleted |
 |---|---|
 | New reading for a plot | That plot's `latest`, `status`, `alert`, and `recommendation` |
-| Knowledge graph reloaded | All `knowledge`, `alert`, `recommendation`, and `status` keys |
+| Import script or graph loader run | All of the keys above, for every plot |
 
 Keys are deleted rather than updated, so the next request rebuilds them from the database.
 This stays correct even when an old reading arrives late. Expiry times are the safety net
@@ -42,7 +41,8 @@ if a deletion is ever missed.
 
 ## When Redis is unavailable
 
-The API will skip the cache and query the databases directly: slower, but still working.
+The API queries the databases directly: slower, but still working. After a failure it stops
+trying Redis for 10 seconds, so requests do not each wait for a timeout.
 
 ## Configuration
 

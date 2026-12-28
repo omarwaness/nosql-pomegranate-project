@@ -12,7 +12,7 @@ import json
 import sys
 from pathlib import Path
 
-from connection import open_database, open_graph
+from connection import clear_cache, open_database, open_graph
 
 ROOT = Path(__file__).resolve().parents[2]
 KNOWLEDGE_FILE = ROOT / "data/knowledge/pomegranate.json"
@@ -131,6 +131,7 @@ def main():
             session.execute_write(write_graph, nodes, links)
 
         save_descriptions(db, knowledge)
+    clear_cache()
 
     for label, items in nodes.items():
         print(f"{label}: {len(items)}")

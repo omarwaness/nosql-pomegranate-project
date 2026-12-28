@@ -46,7 +46,7 @@ class Connections:
                 max_transaction_retry_time=5,
             ),
             redis=Redis.from_url(
-                redis_url, decode_responses=True, socket_connect_timeout=1, socket_timeout=1
+                redis_url, decode_responses=True, socket_connect_timeout=0.5, socket_timeout=0.5
             ),
         )
 

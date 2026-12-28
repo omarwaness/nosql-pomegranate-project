@@ -13,7 +13,11 @@ Then open http://127.0.0.1:8000/docs to see and try every endpoint.
 | Endpoint | State | Purpose |
 |---|---|---|
 | `GET /health` | Done | Shows whether each database is reachable |
-| Plots and readings | Planned | List plots, latest reading, history, add a reading |
+| `GET /plots` | Done | All plots |
+| `GET /plots/{id}` | Done | One plot, with its soil |
+| `GET /plots/{id}/latest` | Done | Latest reading, through the cache |
+| `GET /plots/{id}/measurements` | Done | History: `hours` (default 72, up to 8,784) before the latest reading |
+| `POST /measurements` | Done | Validate and store one reading |
 | Alerts and recommendations | Planned | Apply the graph's conditions to recent readings |
 
 ### `GET /health`
@@ -30,8 +34,47 @@ Then open http://127.0.0.1:8000/docs to see and try every endpoint.
 
 The API also starts when a database is down, and reconnects once it is back.
 
+### `POST /measurements`
+
+```json
+{
+  "plot_id": "P001", "sensor_id": "S-P001-01", "timestamp": "2025-01-01T10:00:00Z",
+  "air_temperature_c": 18.4, "air_humidity_pct": 61, "soil_moisture_pct": 16.2,
+  "rainfall_mm": 0, "soil_salinity_ds_m": 4.1
+}
+```
+
+| Code | Meaning |
+|---|---|
+| 201 | Stored, and the plot's cached data was cleared |
+| 404 | Unknown plot |
+| 409 | This reading is already stored |
+| 422 | A value is missing, out of range, or unknown; the time has no time zone or is in the future |
+
+`region` is optional and taken from the plot. The limits are the same as MongoDB's
+validation rules, and a test checks that they stay the same.
+
+If MongoDB or Neo4j is needed but down, endpoints answer 503.
+
 ## What "now" means
 
 The stored readings are from the past, so alerts will treat the time of a plot's **latest
 reading** as "now", not the real clock. The reading's date will always be shown with the
 alert, so old data is not mistaken for today's.
+
+Endpoints with an `at` parameter can look back to an earlier time, such as
+`?at=2024-05-13T06:00:00Z`. These answers skip the cache.
+
+## Tests
+
+```
+uv run pytest
+```
+
+The containers must be running and the graph loaded. The tests use their own MongoDB
+database (`pomegranate_test`) and Redis database (15), so project data is not touched.
+
+## Security
+
+The API has no login, and `uvicorn` only accepts connections from this computer by default.
+Add authentication before opening it to a network.

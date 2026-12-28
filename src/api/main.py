@@ -6,15 +6,20 @@ Then open http://127.0.0.1:8000/docs
 
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
+from neo4j.exceptions import DriverError
+from pymongo.errors import ConnectionFailure
 
-from api import health
+from api import health, plots
+from api.cache import Cache
 from api.connections import Connections
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     app.state.connections = Connections.from_env()
+    app.state.cache = Cache(app.state.connections.redis)
     yield
     app.state.connections.close()
 
@@ -27,3 +32,10 @@ app = FastAPI(
     lifespan=lifespan,
 )
 app.include_router(health.router)
+app.include_router(plots.router)
+
+
+@app.exception_handler(ConnectionFailure)
+@app.exception_handler(DriverError)
+def database_down(request: Request, error: Exception):
+    return JSONResponse({"detail": "A database is unavailable. See /health."}, status_code=503)

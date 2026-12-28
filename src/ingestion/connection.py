@@ -9,6 +9,7 @@ from neo4j import GraphDatabase
 from neo4j.exceptions import DriverError, Neo4jError
 from pymongo import MongoClient
 from pymongo.errors import PyMongoError
+from redis import Redis, RedisError
 
 
 @contextmanager
@@ -38,3 +39,18 @@ def open_graph():
             yield session
     except (DriverError, Neo4jError) as error:
         sys.exit(f"Neo4j error: {error}")
+
+
+def clear_cache():
+    """Delete the API's cached entries, so it does not serve old data after an import."""
+    load_dotenv()
+    url = os.getenv("REDIS_URL")
+    if not url:
+        return
+    try:
+        with Redis.from_url(url, socket_connect_timeout=1, socket_timeout=5) as redis:
+            for pattern in ("plot:*", "alert:*", "recommendation:*", "knowledge:*"):
+                for key in redis.scan_iter(pattern, count=500):
+                    redis.delete(key)
+    except RedisError:
+        print("Redis is not reachable: cached data may stay out of date until it expires.")
