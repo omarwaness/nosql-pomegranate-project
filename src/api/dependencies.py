@@ -5,6 +5,7 @@ from typing import Annotated
 from fastapi import Depends, HTTPException, Query, Request
 from pydantic import AwareDatetime
 
+from api.advisor import Advisor
 from api.cache import Cache
 from api.repository import Repository
 
@@ -31,4 +32,11 @@ def get_at(
 
 RepositoryDep = Annotated[Repository, Depends(get_repository)]
 CacheDep = Annotated[Cache, Depends(get_cache)]
+
+
+def get_advisor(request: Request, repository: RepositoryDep, cache: CacheDep) -> Advisor:
+    return Advisor(repository, request.app.state.connections.neo4j, cache)
+
+
+AdvisorDep = Annotated[Advisor, Depends(get_advisor)]
 At = Annotated[AwareDatetime | None, Depends(get_at)]

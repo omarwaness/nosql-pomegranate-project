@@ -47,12 +47,12 @@ A condition stores its limits as data, so alert rules can change without changin
 | `months` | Months that count, for `month` checks |
 | `basis` | Where the limits come from |
 
-A problem raises a watch when **all** its conditions are met. The API that will apply
-these rules is not written yet.
+A problem becomes active when **all** its conditions are met. The API checks them in
+[`rules.py`](../src/api/rules.py); see [the API documentation](api.md).
 
 ### How often the rules would trigger
 
-Tested on three years of simulated readings for plot P001:
+Tested with the API's own code on three years of simulated readings for plot P001:
 
 | Problem | Rule | Season | Days per year |
 |---|---|---|---|

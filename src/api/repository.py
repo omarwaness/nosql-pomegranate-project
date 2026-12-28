@@ -56,3 +56,10 @@ class Repository:
 
     def add(self, reading: Reading):
         self.db.iot_measurements.insert_one(reading.model_dump())
+
+    def require_variety(self, variety_id: str):
+        if not self.db.varieties.find_one({"_id": variety_id}):
+            raise HTTPException(404, f"Unknown variety: {variety_id}")
+
+    def treatment_descriptions(self) -> dict[str, str]:
+        return {t["_id"]: t.get("description", "") for t in self.db.treatments.find()}

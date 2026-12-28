@@ -11,7 +11,7 @@ from fastapi.responses import JSONResponse
 from neo4j.exceptions import DriverError
 from pymongo.errors import ConnectionFailure
 
-from api import health, plots
+from api import advice, health, plots
 from api.cache import Cache
 from api.connections import Connections
 
@@ -33,6 +33,7 @@ app = FastAPI(
 )
 app.include_router(health.router)
 app.include_router(plots.router)
+app.include_router(advice.router)
 
 
 @app.exception_handler(ConnectionFailure)

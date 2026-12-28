@@ -18,7 +18,10 @@ Then open http://127.0.0.1:8000/docs to see and try every endpoint.
 | `GET /plots/{id}/latest` | Done | Latest reading, through the cache |
 | `GET /plots/{id}/measurements` | Done | History: `hours` (default 72, up to 8,784) before the latest reading |
 | `POST /measurements` | Done | Validate and store one reading |
-| Alerts and recommendations | Planned | Apply the graph's conditions to recent readings |
+| `GET /plots/{id}/status` | Done | `ok`, `watch`, or `no-data` |
+| `GET /plots/{id}/alerts` | Done | Watches and seasonal reminders, with the readings behind them |
+| `GET /plots/{id}/recommendation` | Done | Documented treatments for the active alerts |
+| `GET /varieties/{id}/knowledge` | Done | What the graph knows about a variety |
 
 ### `GET /health`
 
@@ -56,11 +59,30 @@ validation rules, and a test checks that they stay the same.
 
 If MongoDB or Neo4j is needed but down, endpoints answer 503.
 
+## Alerts and recommendations
+
+1. Find the plot's latest reading in MongoDB. Its time counts as "now".
+2. Get the risks for the plot's variety from Neo4j, with their conditions.
+3. Compare each condition with the readings in its time window.
+4. When **all** conditions of a problem are met, it becomes active.
+
+| Kind | Meaning |
+|---|---|
+| Watch | Sensor readings match the problem's conditions |
+| Reminder | It is the season to look for this pest; not a sign of a problem |
+
+- Every alert lists what was observed and where the limit comes from.
+- Conditions that must hold for several hours need a reading for every hour. If one is
+  missing, the condition does not count as met.
+- Recommendations list the treatments the graph links to the active problems. They do not
+  consider timing: winter pruning appears with the aphid reminder in spring, for example.
+- Conditions are read from the graph, so changing a limit there needs no code change.
+
 ## What "now" means
 
-The stored readings are from the past, so alerts will treat the time of a plot's **latest
-reading** as "now", not the real clock. The reading's date will always be shown with the
-alert, so old data is not mistaken for today's.
+The stored readings are from the past, so alerts treat the time of a plot's **latest
+reading** as "now", not the real clock. The reading's date is always returned with the
+alert, as `as_of`, so old data is not mistaken for today's.
 
 Endpoints with an `at` parameter can look back to an earlier time, such as
 `?at=2024-05-13T06:00:00Z`. These answers skip the cache.

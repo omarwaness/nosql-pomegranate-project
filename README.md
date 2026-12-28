@@ -11,8 +11,8 @@ An integrated NoSQL system for pomegranate crop management, monitoring, and deci
 | Import and validation | Python | Done |
 | Knowledge graph | Neo4j | Done |
 | Cache | Redis | Done |
-| REST API | FastAPI | Done for plots and readings |
-| Alerts and recommendations | FastAPI | Planned |
+| REST API | FastAPI | Done |
+| Alerts and recommendations | FastAPI | Done |
 | Dashboard | Streamlit | Planned |
 
 ## Quick start
