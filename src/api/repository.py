@@ -3,7 +3,7 @@
 from datetime import datetime, timedelta
 
 from fastapi import HTTPException
-from pymongo import DESCENDING
+from pymongo import DESCENDING, ReadPreference
 from pymongo.database import Database
 
 from api.models import Plot, Reading
@@ -45,14 +45,22 @@ class Repository:
         document = self.db.iot_measurements.find_one(query, sort=[("timestamp", DESCENDING)])
         return Reading(**document) if document else None
 
-    def readings(self, plot: Plot, until: datetime, hours: int) -> list[Reading]:
-        """Readings from the `hours` before `until`, oldest first."""
+    def readings(
+        self, plot: Plot, until: datetime, hours: int, *, from_copy: bool = False
+    ) -> list[Reading]:
+        """Readings from the `hours` before `until`, oldest first.
+
+        With `from_copy`, a secondary may answer, which spares the primary. It can be
+        slightly behind, so use it for charts and never for alerts.
+        """
         query = {
             "region": plot.region,
             "plot_id": plot.id,
             "timestamp": {"$gt": until - timedelta(hours=hours), "$lte": until},
         }
-        return [Reading(**d) for d in self.db.iot_measurements.find(query).sort("timestamp")]
+        preference = ReadPreference.SECONDARY_PREFERRED if from_copy else ReadPreference.PRIMARY
+        collection = self.db.iot_measurements.with_options(read_preference=preference)
+        return [Reading(**d) for d in collection.find(query).sort("timestamp")]
 
     def add(self, reading: Reading):
         self.db.iot_measurements.insert_one(reading.model_dump())

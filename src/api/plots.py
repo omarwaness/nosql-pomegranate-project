@@ -50,7 +50,7 @@ def reading_history(
     """Readings from the hours before the latest one (or before `at`), oldest first."""
     plot = repository.plot(plot_id)
     latest = repository.latest(plot, at)
-    return repository.readings(plot, latest.timestamp, hours) if latest else []
+    return repository.readings(plot, latest.timestamp, hours, from_copy=True) if latest else []
 
 
 @router.post("/measurements", status_code=status.HTTP_201_CREATED)

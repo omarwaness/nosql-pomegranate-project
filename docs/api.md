@@ -37,6 +37,7 @@ http://127.0.0.1:8000/world for the [3D view](world.md).
 ```
 
 The API also starts when a database is down, and reconnects once it is back.
+On the [cluster](cluster.md), MongoDB counts as down when any shard cannot be read.
 
 ### `POST /measurements`
 

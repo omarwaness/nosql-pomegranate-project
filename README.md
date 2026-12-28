@@ -7,7 +7,7 @@ An integrated NoSQL system for pomegranate crop management, monitoring, and deci
 | Part | Technology | State |
 |---|---|---|
 | Sensor simulator | Python | Done |
-| Document storage | MongoDB | Done on a single node; replication and sharding planned |
+| Document storage | MongoDB | Done: a single node, or a cluster with replication and sharding |
 | Import and validation | Python | Done |
 | Knowledge graph | Neo4j | Done |
 | Cache | Redis | Done |
@@ -62,6 +62,7 @@ The scripts in steps 3 and 4 are safe to run again.
 | Service | Address |
 |---|---|
 | MongoDB | `mongodb://127.0.0.1:27117` |
+| MongoDB cluster, if started | `mongodb://127.0.0.1:27118` |
 | Neo4j browser | http://127.0.0.1:7474 (user `neo4j`) |
 | Redis | `redis://127.0.0.1:6379/0` |
 
@@ -72,6 +73,7 @@ The scripts in steps 3 and 4 are safe to run again.
 - [Architecture](docs/architecture.md): how the parts fit together
 - [Simulator](docs/simulator.md): where the sensor data comes from
 - [MongoDB](docs/mongodb.md): collections, validation, indexes, shard key, import
+- [MongoDB cluster](docs/cluster.md): replication, failover experiment, sharding
 - [Neo4j](docs/neo4j.md): graph model, alert conditions, queries
 - [Redis](docs/redis.md): cache keys, expiry times, invalidation
 - [API](docs/api.md): endpoints, alerts, tests
@@ -85,12 +87,14 @@ data/raw/         real weather data
 data/samples/     sample farmers, plots, and varieties
 data/knowledge/   pests, diseases, conditions, and treatments, with sources
 docs/             documentation
+cluster/          replica set creation
 graph/            Cypher constraints and example queries
 src/simulator/    sensor simulator
 src/ingestion/    setup, import, and graph loading
 src/api/          REST API
 src/api/world/    3D view
 src/dashboard/    Streamlit dashboard
+src/experiments/  repeatable experiments
 tests/            automated tests
 ```
 

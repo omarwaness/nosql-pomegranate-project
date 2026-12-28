@@ -39,6 +39,8 @@ in the brief is `plot_id` here.
 
 ## Containers
 
+The optional [MongoDB cluster](cluster.md) adds eight more.
+
 | Service | Image | Memory limit |
 |---|---|---|
 | `mongo` | `mongodb/mongodb-community-server:8.0.40-ubi9-slim` | 512 MB |

@@ -1,10 +1,40 @@
 name: pomegranate
 
+# Shared by the members of the MongoDB cluster. They only start with
+# `docker compose --profile cluster up -d --wait`.
+x-member: &member
+  image: mongodb/mongodb-community-server:8.0.40-ubi9-slim
+  profiles: [cluster]
+  entrypoint: ["mongod", "--bind_ip_all"] # see the mongo service
+  stop_grace_period: 30s
+  mem_limit: 448m
+  # Light check: does the port answer?
+  healthcheck: &port-check
+    test: ["CMD", "bash", "-c", "</dev/tcp/127.0.0.1/27017"]
+    interval: 10s
+    timeout: 5s
+    retries: 5
+    start_period: 60s
+    start_interval: 2s
+
+# The first member also creates its replica set (see the script).
+x-first-check: &first-check
+  test: ["CMD", "mongosh", "--quiet", "--norc", "/cluster/replica-set.js"]
+  interval: 60s
+  timeout: 20s
+  retries: 3
+  start_period: 120s
+  start_interval: 3s
+
 services:
   mongo:
     image: mongodb/mongodb-community-server:8.0.40-ubi9-slim
     # Small cache, so several databases fit on one laptop.
-    command: ["mongod", "--wiredTigerCacheSizeGB", "0.25"]
+    # The image's own start program does not pass on the stop signal, so MongoDB would be
+    # killed at every stop. Starting it directly lets it shut down properly.
+    entrypoint: ["mongod", "--bind_ip_all"]
+    command: ["--wiredTigerCacheSizeGB", "0.25"]
+    stop_grace_period: 30s
     mem_limit: 512m
     ports:
       # No login yet, so only this computer can connect.
@@ -61,6 +91,90 @@ services:
       start_period: 10s
       start_interval: 1s
 
+  # ---------- MongoDB cluster (profile "cluster") ----------
+  # Applications connect to the router, which knows on which shard the data is.
+  mongos:
+    <<: *member
+    entrypoint: ["mongos", "--bind_ip_all"]
+    command: ["--configdb", "config/config1:27017", "--port", "27017"]
+    mem_limit: 256m
+    ports:
+      - "127.0.0.1:27118:27017"
+    depends_on:
+      config1: { condition: service_healthy }
+      shard1a: { condition: service_healthy }
+      shard2a: { condition: service_healthy }
+
+  # Remembers which shard holds which data. One member, to fit on a laptop; use three in production.
+  config1:
+    <<: *member
+    command: ["--configsvr", "--replSet", "config", "--port", "27017", "--dbpath", "/data/db", "--wiredTigerCacheSizeGB", "0.25"]
+    environment:
+      REPLICA_SET: config
+      MEMBERS: config1
+      CONFIG_SERVER: "yes"
+    volumes:
+      - config1-data:/data/db
+      - ./cluster:/cluster:ro
+    healthcheck: *first-check
+
+  # Shard 1: three copies of the same data. If the primary stops, the others elect a new one.
+  shard1a:
+    <<: *member
+    command: &shard1 ["--shardsvr", "--replSet", "shard1", "--port", "27017", "--wiredTigerCacheSizeGB", "0.25"]
+    environment:
+      REPLICA_SET: shard1
+      MEMBERS: shard1a,shard1b,shard1c
+    volumes:
+      - shard1a-data:/data/db
+      - ./cluster:/cluster:ro
+    healthcheck: *first-check
+    depends_on:
+      shard1b: { condition: service_healthy }
+      shard1c: { condition: service_healthy }
+  shard1b:
+    <<: *member
+    command: *shard1
+    volumes:
+      - shard1b-data:/data/db
+  shard1c:
+    <<: *member
+    command: *shard1
+    volumes:
+      - shard1c-data:/data/db
+
+  # Shard 2: three copies of the same data. If the primary stops, the others elect a new one.
+  shard2a:
+    <<: *member
+    command: &shard2 ["--shardsvr", "--replSet", "shard2", "--port", "27017", "--wiredTigerCacheSizeGB", "0.25"]
+    environment:
+      REPLICA_SET: shard2
+      MEMBERS: shard2a,shard2b,shard2c
+    volumes:
+      - shard2a-data:/data/db
+      - ./cluster:/cluster:ro
+    healthcheck: *first-check
+    depends_on:
+      shard2b: { condition: service_healthy }
+      shard2c: { condition: service_healthy }
+  shard2b:
+    <<: *member
+    command: *shard2
+    volumes:
+      - shard2b-data:/data/db
+  shard2c:
+    <<: *member
+    command: *shard2
+    volumes:
+      - shard2c-data:/data/db
+
 volumes:
   mongo-data:
   neo4j-data:
+  config1-data:
+  shard1a-data:
+  shard1b-data:
+  shard1c-data:
+  shard2a-data:
+  shard2b-data:
+  shard2c-data:

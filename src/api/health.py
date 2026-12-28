@@ -6,6 +6,7 @@ from typing import Literal
 
 from fastapi import APIRouter, Request, Response, status
 from pydantic import BaseModel
+from pymongo import timeout
 
 router = APIRouter(tags=["health"])
 logger = logging.getLogger("uvicorn.error")
@@ -38,8 +39,13 @@ def health(request: Request, response: Response) -> Health:
             return "down"
         return "up"
 
+    # In a cluster, a ping only reaches the router. This asks every shard for one reading.
+    def read_mongodb():
+        with timeout(1.5):
+            connections.mongo.iot_measurements.find_one({}, {"_id": 1})
+
     checks = {
-        "mongodb": lambda: connections.mongo.command("ping"),
+        "mongodb": read_mongodb,
         "neo4j": connections.neo4j.verify_connectivity,
         "redis": connections.redis.ping,
     }

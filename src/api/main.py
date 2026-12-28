@@ -12,7 +12,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from neo4j.exceptions import DriverError
-from pymongo.errors import ConnectionFailure
+from pymongo.errors import ConnectionFailure, OperationFailure
 
 from api import advice, health, plots
 from api.cache import Cache
@@ -47,3 +47,13 @@ app.mount("/world", StaticFiles(directory=Path(__file__).parent / "world", html=
 @app.exception_handler(DriverError)
 def database_down(request: Request, error: Exception):
     return JSONResponse({"detail": "A database is unavailable. See /health."}, status_code=503)
+
+
+NO_PRIMARY = 133  # the cluster's router cannot reach the primary of a shard
+
+
+@app.exception_handler(OperationFailure)
+def mongodb_failed(request: Request, error: OperationFailure):
+    if error.timeout or error.code == NO_PRIMARY:
+        return database_down(request, error)
+    raise error  # anything else is a bug, so do not hide it

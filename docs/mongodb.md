@@ -63,9 +63,9 @@ their content varies.
 
 In a test with 2,160 readings, finding a plot's latest reading examined one document.
 
-## Shard key (planned)
+## Shard key
 
-The cluster is not deployed yet. The planned key for `iot_measurements` is
+On the optional [cluster](cluster.md), `iot_measurements` is sharded by
 `{ region: 1, plot_id: 1, timestamp: 1 }`.
 
 | Question | Answer |
@@ -74,7 +74,7 @@ The cluster is not deployed yet. The planned key for `iot_measurements` is
 | Why not `region` alone? | There are too few regions to spread the data. |
 | Why not `timestamp` first? | All new readings would go to the same shard. |
 | Write hot spots | Each plot's new readings go to the end of its own range, so writes spread as the number of plots grows. With only a few plots, they may stay on one shard. |
-| Risk | A query without `region` can go to every shard. The API should look up the plot's region first. |
+| Risk | A query without `region` goes to every shard. The API looks up the plot's region first. |
 
 ## Import
 
