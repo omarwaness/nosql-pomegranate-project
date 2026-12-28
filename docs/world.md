@@ -35,7 +35,7 @@ says what it carries, such as `GET /plots/P001/latest`, `HIT`, or `200, 12 ms`.
 |---|---|
 | Blue | A request from this page |
 | Purple | A new sensor reading |
-| Gray | Health check, every 5 seconds |
+| Gray | Health check, every 5 seconds (3 with the cluster) |
 | Red | A request that got no answer |
 
 A part that is down turns red, with its cable, and the panel says what to do. When the API itself
@@ -45,6 +45,21 @@ by cache result. Click a part for more, such as the cached keys in Redis.
 
 To try it, stop one database with `docker compose stop redis`, then bring it back with
 `docker compose up -d --wait`.
+
+### With the MongoDB cluster
+
+When the API uses the [cluster](cluster.md), MongoDB is drawn as its parts: the router (`mongos`),
+the config server, and the two shards with their three members. The primary of each shard is dark
+and labeled, the secondaries are lighter. The panel lists the role of every member.
+
+| You see | It means |
+|---|---|
+| One red member, amber message | That copy is down, but the other two still answer |
+| A red shard | Its primary does not answer, so its data cannot be read right now |
+| Red `config1` | The router no longer knows where the data is. Reads fail within seconds |
+| Red `mongos`, light gray shards | The router is down, so the state of the shards is unknown |
+
+To watch a failover, see [Watch a failover](cluster.md#watch-a-failover).
 
 ## Replay
 
@@ -64,6 +79,8 @@ For a live demo, open **System** and follow the [simulator instructions](simulat
   the real ones. When many requests come at once, some are not drawn.
 - Only requests made by this page are visible, not those of other clients. New readings
   are the exception: they are noticed as described above.
+- With the cluster, requests are drawn up to the router. Which shard answered is not shown, because
+  the API does not report it. Only the health check, which asks every shard, goes further.
 - The API does not list cache keys. The panel shows the keys this page has seen, without a time
   left when another client created them.
 - The routes are inferred from the `X-Cache` header. On a MISS for alerts the API may also use

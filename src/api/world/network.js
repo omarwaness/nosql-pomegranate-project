@@ -45,14 +45,18 @@ class Route extends THREE.Curve {
   }
 }
 
-// The steps a request takes, inferred from its X-Cache answer.
-export function route({ path, cache, status, ms }) {
+// The steps a request takes, inferred from its X-Cache answer. The API does not say which
+// shard answered, so requests stop at the router. Only the health check asks every shard.
+export function route({ path, cache, status, ms }, shards = []) {
   const step = (from, to, text) => ({ from, to, text });
   const start = [step("browser", "api", `GET ${path}`)];
   const back = [step("api", "browser", `${status}, ${ms.toFixed(0)} ms`)];
   if (path === "/health") {
     const names = ["mongodb", "redis", "neo4j"];
-    return [start, names.map((n) => step("api", n, "ping")), names.map((n) => step(n, "api", "ok")), back];
+    const [ask, answer] = [names.map((n) => step("api", n, "ping")), names.map((n) => step(n, "api", "ok"))];
+    if (!shards.length) return [start, ask, answer, back];
+    return [start, ask, [...shards.map((s) => step("mongos", s, "ping")), ...answer.slice(1)],
+      shards.map((s) => step(s, "mongos", "ok")), answer.slice(0, 1), back];
   }
   const ask = [step("api", "redis", "Look up key")];
   const mongo = [[step("api", "mongodb", "Query")], [step("mongodb", "api", "Documents")]];
@@ -79,6 +83,7 @@ export class Network {
     this.gap = 0;
     this.state = {};
     this.keys = new Map(); // cached answers this page has seen -> time they expire
+    this.shards = []; // names, only with a MongoDB cluster
     this.tags = []; // what each packet carries, placed on screen by main.js
     this.busy = 0;
     this.#room();
@@ -121,14 +126,14 @@ export class Network {
     key.shadow.bias = -0.0005;
     key.shadow.normalBias = 0.04;
     key.shadow.radius = 5;
-    Object.assign(key.shadow.camera, { left: -26, right: 26, top: 24, bottom: -24, near: 1, far: 90 });
+    Object.assign(key.shadow.camera, { left: -30, right: 32, top: 30, bottom: -24, near: 1, far: 100 });
     this.scene.add(floor, grid, key, new THREE.HemisphereLight("#fff", "#c3cbd4", 2.2));
   }
 
-  #node(name, width, depth) {
+  #node(name, width, depth, place = PLACES[name], pick = name) {
     const group = new THREE.Group();
-    group.position.copy(PLACES[name]);
-    group.userData.pick = { kind: "system", id: name };
+    group.position.copy(place);
+    group.userData.pick = { kind: "system", id: pick };
     const plate = paint("#f7f9fa", { roughness: 0.8, metalness: 0 });
     const base = new THREE.Mesh(roundedBox(width, depth, 0.2, 0.5), plate);
     base.rotation.x = -Math.PI / 2;
@@ -204,8 +209,8 @@ export class Network {
     }
   }
 
-  #database(name, sign) {
-    const group = this.#node(name, 5.4, 5.4), body = this.#body(name, BODY), lamp = this.#lamp(name);
+  #database(name, sign, place, scale = 1) {
+    const group = this.#node(name, 5.4, 5.4, place, place ? "mongodb" : name), body = this.#body(name, BODY), lamp = this.#lamp(name);
     const r = 2.1, h = 1.2, e = 0.12;
     const disk = new THREE.LatheGeometry([[0, 0], [r - e, 0], [r - e * 0.3, e * 0.3], [r, e], [r, h - e], [r - e * 0.3, h - e * 0.3], [r - e, h], [0, h]].map(([x, y]) => new THREE.Vector2(x, y)), 56);
     for (let i = 0; i < 3; i++) {
@@ -213,6 +218,8 @@ export class Network {
       if (i) this.#put(group, new THREE.CylinderGeometry(r - 0.1, r - 0.1, 0.24, 56), lamp, 0, 0.13 + i * 1.42, 0);
       this.#put(group, new THREE.SphereGeometry(0.1, 12, 9), lamp, 0.9, 0.84 + i * 1.42, 1.9);
     }
+    group.scale.setScalar(scale);
+    if (!sign) return;
     const material = this.#body(name, "#6d7b88");
     sign.traverse((o) => { if (o.isMesh) { o.material = material; o.castShadow = true; } });
     sign.position.y = 5.2;
@@ -247,15 +254,81 @@ export class Network {
     return group;
   }
 
+  // ---------- MongoDB cluster ----------
+  // Draws the cluster found by the API, or the single database when `cluster` is null.
+  // Returns the parts that need a label.
+  drawCluster(cluster) {
+    if (this.clusterParts) {
+      for (const name of this.clusterParts) {
+        this.scene.remove(this.nodes[name].group);
+        delete this.nodes[name];
+      }
+      for (const [key, cable] of this.cables) if (cable.cluster) {
+        this.scene.remove(cable.mesh);
+        this.cables.delete(key);
+      }
+      this.clusterParts = null;
+    }
+    [this.flows, this.waiting] = [[], []];
+    this.shards = cluster ? cluster.shards.map((s) => s.name) : [];
+    this.nodes.mongodb.group.visible = this.cables.get("api>mongodb").mesh.visible = !cluster;
+    if (!cluster) return [];
+
+    const before = new Set(Object.keys(this.nodes)), known = new Set(this.cables.keys()), parts = [], y = 0.14;
+    this.#router();
+    parts.push(["mongos", V(6.5, 3.4, -9)]);
+    this.#cable("api", "mongos", [V(1.6, y, -1), V(6.5, y, -1), V(6.5, y, -7)]);
+    if (cluster.config) {
+      const { name } = cluster.config.members[0];
+      this.#database(name, null, V(-4.5, 0, -10.5), 0.5);
+      parts.push([name, V(-4.5, 3.6, -10.5)]);
+      this.#cable("mongos", name, [V(4, y, -9.4), V(-3, y, -9.4)]);
+    }
+    const widths = cluster.shards.map((s) => s.members.length * 3.4 + 0.8), gap = 1.6;
+    let x = 6.5 - (widths.reduce((a, b) => a + b, 0) + gap * (widths.length - 1)) / 2;
+    cluster.shards.forEach((shard, i) => {
+      const middle = x + widths[i] / 2;
+      this.#node(shard.name, widths[i], 4.6, V(middle, 0, -20), "mongodb");
+      parts.push([shard.name, V(middle, 0.4, -16.9)]);
+      shard.members.forEach((member, k) => {
+        const at = V(x + 0.4 + 3.4 * (k + 0.5), 0.12, -20);
+        this.#database(member.name, null, at, 0.55);
+        this.nodes[member.name].plate.visible = false; // the shard has one plate for all
+        parts.push([member.name, at.clone().setY(4)]);
+      });
+      const out = 6.5 + (i - (widths.length - 1) / 2) * 1.4;
+      this.#cable("mongos", shard.name, Math.abs(out - middle) < 2.5 ? [V(out, y, -11), V(out, y, -17.6)]
+        : [V(out, y, -11), V(out, y, -14), V(middle, y, -14), V(middle, y, -17.6)]);
+      x += widths[i] + gap;
+    });
+    this.clusterParts = Object.keys(this.nodes).filter((name) => !before.has(name));
+    for (const [key, cable] of this.cables) if (!known.has(key)) cable.cluster = true;
+    return parts;
+  }
+  #router() {
+    const group = this.#node("mongos", 5, 3.8, V(6.5, 0, -9), "mongodb");
+    const port = this.#body("mongos", "#28313a");
+    this.#put(group, roundedBox(4.2, 1.6, 2.8), this.#body("mongos", BODY), 0, 1.02, 0);
+    for (let row = 0; row < 2; row++) for (let i = 0; i < 6; i++) {
+      this.#put(group, new THREE.BoxGeometry(0.36, 0.34, 0.05), port, -1.6 + i * 0.46, 0.75 + row * 0.5, 1.42);
+    }
+    for (let i = 0; i < 3; i++) this.#put(group, new THREE.BoxGeometry(0.2, 0.14, 0.05), this.#lamp("mongos"), 1.35 + i * 0.27, 1.25, 1.42);
+  }
+
   #cable(from, to, corners) {
     const curve = new Route(corners), material = new THREE.MeshStandardMaterial({ color: CABLE, roughness: 0.6 });
     const mesh = new THREE.Mesh(new THREE.TubeGeometry(curve, 120, 0.13, 10), material);
     mesh.castShadow = mesh.receiveShadow = true;
     this.scene.add(mesh);
-    this.cables.set(`${from}>${to}`, { from, to, curve, material, glow: 0, tint: new THREE.Color(CABLE), rest: new THREE.Color(CABLE) });
+    this.cables.set(`${from}>${to}`, { mesh, from, to, curve, material, glow: 0, tint: new THREE.Color(CABLE), rest: new THREE.Color(CABLE) });
   }
 
   send(steps, kind) {
+    // In a cluster, everything for MongoDB goes to the router.
+    if (this.shards.length) {
+      const swap = (name) => (name === "mongodb" ? "mongos" : name);
+      steps = steps.map((leg) => leg.map((s) => ({ ...s, from: swap(s.from), to: swap(s.to) })));
+    }
     if (this.waiting.length < 14) this.waiting.push({ steps, kind, time: 0 });
   }
 
@@ -273,18 +346,20 @@ export class Network {
     return [...this.keys].filter(([, end]) => end > now).map(([key, end]) => [key, end === Infinity ? null : Math.round((end - now) / 1000)]);
   }
 
-  // state: { api, mongodb, neo4j, redis } with "up", "down" or undefined when unknown
-  setState(state) {
+  // state: { api, mongodb, neo4j, redis } with "up", "down" or undefined when unknown.
+  // In a cluster also the router, the shards and their members; `lighter` lists the secondaries.
+  setState(state, lighter = new Set()) {
     // Packets still on the way were answered before the failure, so do not show them as failed.
     if (Object.keys(state).some((name) => state[name] === "down" && this.state[name] !== "down")) [this.flows, this.waiting] = [[], []];
     this.state = state;
     if (state.redis === "down") this.keys.clear();
     for (const [name, { bodies, lamps, plate }] of Object.entries(this.nodes)) {
-      const now = state[name], down = now === "down", fixed = !(name in { api: 1, mongodb: 1, redis: 1, neo4j: 1 });
+      const now = state[name], down = now === "down", fixed = name === "browser" || name === "sensors";
       for (const { material, color } of bodies) {
         material.color.copy(color);
         if (down) material.color.lerp(new THREE.Color(RED), 0.88);
         else if (!now) material.color.lerp(new THREE.Color("#c3cad1"), 0.7);
+        else if (lighter.has(name)) material.color.lerp(new THREE.Color("#c3cad1"), 0.42);
         material.emissive.set(down ? RED : "#000");
       }
       for (const lamp of lamps) {
@@ -294,7 +369,7 @@ export class Network {
       if (!fixed) plate.color.set(down ? "#f6b3ac" : "#f7f9fa");
     }
     for (const cable of this.cables.values()) {
-      const end = cable.from === "api" ? cable.to : "api";
+      const end = cable.to === "api" ? "api" : cable.to;
       cable.rest.set(state[end] === "down" ? RED : CABLE);
     }
   }

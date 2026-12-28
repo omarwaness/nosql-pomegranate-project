@@ -52,6 +52,9 @@ nav button { box-shadow: none; font-family: "Reem Kufi", sans-serif; font-size: 
 .state.down::before { background: var(--down); border-radius: 2px; }
 .state.down, .failed td { color: var(--down); }
 .alarm { padding: 10px 14px; border-radius: 12px; background: var(--down); color: #fff; }
+.caution { padding: 10px 14px; border-radius: 12px; background: var(--amber); color: #2b1c00; }
+.member.primary { font-weight: 700; }
+.member.down { color: var(--down); font-weight: 700; }
 .key { display: grid; grid-template-columns: 1fr 1fr; margin-top: 18px !important; font-size: 13.5px; }
 .key i { display: inline-block; width: 14px; height: 9px; margin-right: 8px; border-radius: 2px; }
 table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: 13.5px; }
@@ -63,6 +66,8 @@ td:first-child { overflow-wrap: anywhere; padding-right: 8px; }
 .label { position: absolute; top: 0; left: 0; padding: 5px 13px; white-space: nowrap; font-size: 14px; background: rgb(255 255 255 / .94); transition: opacity .3s; will-change: transform; }
 .label b { font-family: "Reem Kufi", sans-serif; font-size: 16px; font-weight: 600; margin-right: 5px; }
 .label:disabled { opacity: 1; }
+.label.part { padding: 2px 9px; font-size: 12px; }
+.label.part b { font-size: 13.5px; }
 .label.watching { background: var(--amber); color: #2b1c00; }
 .label.down { background: var(--down); color: #fff; }
 .label.away { opacity: 0; pointer-events: none; }
@@ -93,6 +98,6 @@ footer { position: fixed; left: 26px; right: 394px; bottom: 22px; display: flex;
   nav { top: 74px; left: 16px; transform: none; }
   #panel { top: auto; left: 10px; right: 10px; bottom: 10px; width: auto; max-height: 36%; }
   footer { left: 16px; right: 16px; bottom: calc(36% + 18px); }
-  #notice:empty, .label:disabled { display: none; }
+  #notice:empty, .label:disabled, .label.copy:not(.down) { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .label { transition: none; } }

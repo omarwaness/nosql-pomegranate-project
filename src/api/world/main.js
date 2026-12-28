@@ -25,7 +25,7 @@ const client = new Client();
 const plots = new Map(); // id -> { info, model, reading, alerts, advice }
 const state = {
   level: "plots", picked: null, replay: false, playing: false, time: 0, start: 0, end: 0,
-  health: {}, known: {}, log: [], stats: {}, events: [], graph: null, searching: false, loaded: false,
+  health: {}, known: {}, cluster: null, layout: "", log: [], stats: {}, events: [], graph: null, searching: false, loaded: false,
 };
 
 // ---------- Scene ----------
@@ -139,7 +139,9 @@ function view(level, picked) {
     return [V(0, 11.5 * spread * Math.sqrt(wide), 43 * wide * spread), V(0, 3.6, 0)];
   }
   const p = SYSTEM[picked] && PLACES[picked];
-  if (p) return [V(p.x - 4, 10, p.z + 17 * wide), V(p.x, 2.8, p.z)];
+  if (p && !(picked === "mongodb" && state.cluster)) return [V(p.x - 4, 10, p.z + 17 * wide), V(p.x, 2.8, p.z)];
+  if (picked === "mongodb" && state.cluster) return [V(3.5, 18 * Math.sqrt(wide), -15 + 30 * wide), V(5.5, 1.5, -15.5)];
+  if (state.cluster) return [V(-5 * wide, 33 * wide, 33 * wide), V(0.4, 0, -4.4)];
   return [V(-5 * wide, 25 * wide, 31 * wide), V(0.2, 1.2, 0.2)];
 }
 function fly(seconds = 1.7) {
@@ -162,10 +164,10 @@ function resize() {
 
 // ---------- Labels ----------
 const labels = [];
-function addLabel(level, id, point) {
+function addLabel(level, id, point, target = id) {
   const element = document.createElement("button");
   element.className = "label";
-  element.addEventListener("click", () => pick(id));
+  element.addEventListener("click", () => pick(target));
   $("labels").append(element);
   labels.push({ level, id, point, element });
 }
@@ -199,8 +201,9 @@ function placeLabels() {
     if (element.textContent !== tag.text) element.textContent = tag.text;
     moveTo(element, tag.at, tag.below ? "26px" : "calc(-100% - 14px)");
   });
-  for (const { level, point, element } of labels) {
-    const away = level !== state.level || moveTo(element, point, "-50%") > 1;
+  for (const { level, id, point, element } of labels) {
+    const replaced = id === "mongodb" && state.cluster; // the cluster has its own labels
+    const away = level !== state.level || replaced || moveTo(element, point, "-50%") > 1;
     element.classList.toggle("away", away);
     element.tabIndex = away ? -1 : 0;
   }
@@ -248,24 +251,48 @@ function plotPanel(plot) {
 
 function systemHeadline() {
   const { api, mongodb, neo4j, redis } = state.health;
+  const silent = (state.health.cluster?.shards ?? []).filter((s) => !s.answers).map((s) => s.name);
+  const start = `Run: docker compose ${state.cluster ? "--profile cluster " : ""}up -d --wait`;
   if (api === "down") return "The API is not answering. Start it, and this page reconnects by itself.";
   if (!api) return "Checking the system…";
+  if (silent.length && neo4j === "up") {
+    const lost = state.health.cluster.shards.filter((s) => s.members.every((m) => m.role === "down")).map((s) => s.name);
+    if (lost.length) return `Every copy of ${lost.join(" and ")} is down, so part of the data is missing. ${start}`;
+    return `${silent.join(" and ")} ${silent.length > 1 ? "are" : "is"} not answering. If only the primary crashed, a new one takes over in about 10 seconds.`;
+  }
+  if (mongodb === "down" && neo4j === "up" && state.health.cluster?.config?.members.every((m) => m.role === "down")) {
+    return `The config server is down, so the router cannot find the data. ${start}`;
+  }
   const down = [mongodb === "down" && "MongoDB", neo4j === "down" && "Neo4j"].filter(Boolean);
-  if (down.length) return `${down.join(" and ")} ${down.length > 1 ? "are" : "is"} down, so some answers are missing. Run: docker compose up -d --wait`;
+  if (down.length) return `${down.join(" and ")} ${down.length > 1 ? "are" : "is"} down, so some answers are missing. ${start}`;
   if (redis === "down") return "Redis is down. Everything still works, but answers are slower.";
+  const stopped = stoppedMembers();
+  if (stopped.length) return `${stopped.join(" and ")} ${stopped.length > 1 ? "are" : "is"} down. No data is missing: the other copies answer.`;
   return "Everything is running.";
 }
 
+// After a crash the router still lists the old primary for a while, although it does not answer.
+const memberRole = (set, member) => (member?.role === "primary" && !set.answers ? "no answer" : member?.role);
+const stoppedMembers = () => (state.health.cluster?.shards ?? []).flatMap((s) => s.members).filter((m) => m.role === "down").map((m) => m.name);
 const clock = (time) => new Date(time).toLocaleTimeString("en-GB");
 function systemPanel() {
   const failing = Object.values(state.health).includes("down");
-  const parts = [h("h2", {}, "System"), h("p", { className: failing ? "alarm" : "" }, systemHeadline())];
+  const parts = [h("h2", {}, "System"), h("p", { className: failing ? "alarm" : stoppedMembers().length ? "caution" : "" }, systemHeadline())];
   parts.push(h("ul", {}, ...Object.entries(SYSTEM).map(([id, [name, role]]) => {
     const now = state.health[id];
     return h("li", {}, h("b", { className: `state ${now ?? ""}` }, `${name}: ${now ?? "unknown"}`),
       state.picked === id ? h("div", { className: "small" }, role) : null);
   })));
 
+  if (state.cluster) {
+    const now = state.health.cluster;
+    parts.push(h("h3", {}, "MongoDB cluster"), h("table", {}, ...state.cluster.shards.map((shard, i) => h("tr", {},
+      h("td", {}, shard.name),
+      ...shard.members.map(({ name }, k) => {
+        const role = memberRole(now?.shards[i], now?.shards[i]?.members[k]) ?? "unknown";
+        return h("td", { className: `member ${role === "no answer" ? "down" : role}`, title: name }, `${name.replace(shard.name, "")} ${role}`);
+      })))));
+  }
   if (state.picked === "redis") {
     const keys = network.cachedKeys();
     parts.push(h("h3", {}, "Cached keys this page has seen"), keys.length
@@ -373,11 +400,11 @@ function addLog(text, result, ms, failed = false) {
 client.addEventListener("request", ({ detail: r }) => {
   const reached = r.status !== 0;
   if (reached !== (state.health.api === "up")) setHealth(reached ? { ...state.health, api: "up" } : { api: "down" });
-  if (r.path === "/health" && r.ok) setHealth({ api: "up", ...r.data.databases });
+  if (r.path === "/health" && r.ok) setHealth({ api: "up", ...r.data.databases, cluster: r.data.cluster ?? null });
   if (r.silent) return;
 
   const kind = r.path === "/health" ? "health" : "read";
-  network.send(reached ? route(r) : NO_ANSWER(r.path), kind);
+  network.send(reached ? route(r, network.state.mongos === "down" ? [] : network.shards) : NO_ANSWER(r.path), kind);
   const result = !reached ? "no answer" : `${r.status}${r.cache ? ` ${r.cache}` : ""}`;
   addLog(`GET ${r.path}`, result, reached ? `${r.ms.toFixed(0)} ms` : "", !reached || r.status >= 500);
   if (!r.ok || r.path === "/health") return;
@@ -388,6 +415,58 @@ client.addEventListener("request", ({ detail: r }) => {
   stat.count++;
   stat.ms = [...stat.ms.slice(-99), r.ms];
 });
+
+// Keeps the drawing of the MongoDB cluster in step with what the API reports.
+function followCluster(health) {
+  const { cluster } = health;
+  // Without an answer from the router, keep the last drawing instead of guessing.
+  if (cluster || health.mongodb === "up") {
+    const parts = cluster ? [cluster.config, ...cluster.shards].filter(Boolean) : [];
+    const layout = parts.map((s) => `${s.name}:${s.members.map((m) => m.name)}`).join(";");
+    if (layout !== state.layout) {
+      const was = Boolean(state.cluster);
+      state.layout = layout;
+      state.cluster = cluster ?? null;
+      for (let i = labels.length - 1; i >= 0; i--) if (labels[i].part) labels.splice(i, 1)[0].element.remove();
+      for (const [name, point] of network.drawCluster(state.cluster)) {
+        addLabel("system", name, point, "mongodb");
+        Object.assign(labels.at(-1), { part: true }).element.classList.add("part");
+        if (state.cluster.shards.some((s) => s.members.some((m) => m.name === name))) labels.at(-1).element.classList.add("copy");
+      }
+      if (was !== Boolean(cluster) && state.level === "system") fly();
+    }
+  }
+  const all = { ...health }, secondaries = new Set();
+  delete all.cluster;
+  if (state.cluster) {
+    all.mongos = cluster ? "up" : health.api === "up" ? health.mongodb : undefined;
+    labelText("mongos", "mongos", all.mongos ?? "unknown", all.mongos === "down" ? "down" : "");
+    for (const set of [state.cluster.config, ...state.cluster.shards].filter(Boolean)) {
+      const isConfig = set === state.cluster.config;
+      const seen = isConfig ? cluster?.config : cluster?.shards.find((s) => s.name === set.name);
+      const works = seen?.answers;
+      if (!isConfig) {
+        all[set.name] = seen && (works ? "up" : "down");
+        labelText(set.name, set.name, !seen ? "unknown" : works ? "" : "not answering", seen && !works ? "down" : "");
+      }
+      for (const { name } of set.members) {
+        const role = memberRole(seen, seen?.members.find((m) => m.name === name)), before = state.known[name];
+        const failed = role === "down" || role === "no answer";
+        all[name] = failed ? "down" : role && role !== "starting" ? "up" : undefined;
+        if (role === "secondary") secondaries.add(name);
+        // Short names, so the labels of a shard fit next to each other.
+        if (isConfig) labelText(name, name, role === "primary" ? "up" : role ?? "unknown", failed ? "down" : "");
+        else labelText(name, name.replace(set.name, ""), role === "secondary" ? "" : role ?? "", failed ? "down" : "");
+        if (!role || role === before) continue;
+        const text = role === "no answer" ? "does not answer" : role === "down" ? (before === "no answer" ? null : "went down")
+          : role === "primary" ? (before === "no answer" ? "answers again" : isConfig ? "is back" : "is the new primary") : before === "down" || before === "no answer" ? "is back" : null;
+        if (before && text) state.events.unshift({ text: `${name} ${text}`, time: Date.now() });
+        state.known[name] = role;
+      }
+    }
+  }
+  network.setState(all, secondaries);
+}
 
 function setHealth(health) {
   const before = state.health;
@@ -400,8 +479,8 @@ function setHealth(health) {
       state.known[id] = now;
     }
   }
-  state.events.length = Math.min(state.events.length, 5);
-  network.setState(health);
+  followCluster(health);
+  state.events.length = Math.min(state.events.length, 6);
   for (const [id, [name]] of Object.entries(SYSTEM)) {
     labelText(id, name, health[id] ?? "unknown", health[id] === "down" ? "down" : "");
   }
@@ -485,7 +564,7 @@ async function liveLoop() {
 async function healthLoop() {
   for (;;) {
     if (!document.hidden) await client.get("/health");
-    await pause(state.health.api === "up" ? 5000 : 3000);
+    await pause(state.health.api === "up" && !state.cluster ? 5000 : 3000);
   }
 }
 

@@ -104,6 +104,24 @@ After a crash, the others wait 10 seconds without news before they hold an elect
 Nothing fails because the driver and the router try again by themselves: a reading sent to the
 API during a crash was stored after 10 seconds.
 
+### Watch a failover
+
+Open **System** in the [3D view](world.md) while the API uses the cluster. Find the primary of
+`shard1` there, then crash it. For `shard1a`:
+
+```
+docker compose --profile cluster kill shard1a
+```
+
+The shard turns red within a few seconds. About 10 seconds after the crash, another member becomes the
+primary and only the crashed one stays red. Bring it back with:
+
+```
+docker compose --profile cluster start shard1a
+```
+
+### Losing more than one member
+
 If all members of a shard are lost, plots on the other shard keep working. Requests that need the
 lost shard get a 503 after about 20 seconds, and `/health` reports MongoDB as down within
 2 seconds.
@@ -131,8 +149,9 @@ all of its data.
 
 - **Everything runs on one computer.** It shows how replication and sharding work, but losing the
   computer loses everything, and it cannot show the speed gained from more machines.
-- **One config server and one router.** In production there would be three config servers and at
-  least two routers.
+- **One config server and one router.** Losing either stops the whole cluster: without the config
+  server, reads failed within 15 seconds in a test. In production there would be three config
+  servers and at least two routers.
 - **Ranges of 1 MB instead of 128 MB.** With the default, MongoDB only moves data once one shard
   has 384 MB more than the other. A year of readings here is about 6 MB, so nothing would move.
   [`setup_cluster.py`](../src/ingestion/setup_cluster.py) lowers this for the readings only.

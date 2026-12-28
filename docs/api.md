@@ -33,11 +33,24 @@ http://127.0.0.1:8000/world for the [3D view](world.md).
 | `unavailable` | 503 | MongoDB or Neo4j is down |
 
 ```json
-{ "status": "ok", "databases": { "mongodb": "up", "neo4j": "up", "redis": "up" } }
+{ "status": "ok", "databases": { "mongodb": "up", "neo4j": "up", "redis": "up" }, "cluster": null }
 ```
 
 The API also starts when a database is down, and reconnects once it is back.
-On the [cluster](cluster.md), MongoDB counts as down when any shard cannot be read.
+On the [cluster](cluster.md), MongoDB counts as down when any shard cannot be read, and the answer
+also lists the members as the router sees them. Without the cluster, `cluster` is `null`.
+
+```json
+{ "cluster": {
+    "config": { "name": "config", "answers": true, "members": [{ "name": "config1", "role": "primary" }] },
+    "shards": [{ "name": "shard1", "answers": true, "members": [
+      { "name": "shard1a", "role": "primary" }, { "name": "shard1b", "role": "secondary" },
+      { "name": "shard1c", "role": "down" }] }] } }
+```
+
+A role is `primary`, `secondary`, `starting`, or `down`. After a crash, the router can show the old
+roles for about 10 seconds. `answers` is tested on every call for each shard, so it is `false` at
+once. It is not tested for the config server.
 
 ### `POST /measurements`
 
